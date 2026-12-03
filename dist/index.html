@@ -385,6 +385,13 @@ body[data-scene="rose"] .noise-row .chip.active { background: rgba(90,47,60,.12)
 body[data-scene="rose"] .sleep-item .bar { background: rgba(90,47,60,.12); }
 body[data-scene="rose"] .sleep-item .bar i { background: #b06a86; }
 
+/* 主动关注 */
+.watch-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.watch-item { display: flex; align-items: baseline; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--hair-2); cursor: pointer; }
+.watch-item:last-child { border-bottom: none; }
+.watch-title { flex: 1; font-size: 12px; line-height: 1.6; color: var(--ink); }
+.watch-src { font-size: 10px; color: var(--ink-3); flex: 0 0 auto; }
+#watchFeeds { width: 100%; background: transparent; border: 1px solid var(--hair-2); border-radius: 10px; color: var(--ink); font: inherit; font-size: 11.5px; padding: 8px; resize: vertical; }
 /* ---------------- 悬浮计时条 ---------------- */''
 .mini {
   position: fixed; right: 14px; bottom: 86px; z-index: 60;
@@ -839,6 +846,11 @@ html.lite * { transition: none !important; }
       </div>
 
       <div class="glass panel">
+        <div class="panel-head"><span>关注</span><span class="dim" id="watchNote"></span></div>
+        <div id="watchList" class="watch-list"></div>
+      </div>
+
+      <div class="glass panel">
         <div class="panel-head"><span>作息</span><span class="dim" id="sleepNote"></span></div>
         <div class="sleep-list" id="sleepList"></div>
       </div>
@@ -885,6 +897,15 @@ html.lite * { transition: none !important; }
         <p class="note small">装到桌面后不用再输网址，断网也能打开。数据只存在这台手机里。</p>
         <div class="row"><button class="ghost" id="installBtn">添加到主屏幕</button></div>
         <p class="note small" id="installHint"></p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>主动关注</span><span class="dim">每天帮你盯</span></div>
+        <p class="note small">填关键词，App 会定时抓取下面的 RSS，把相关的新消息通知你。</p>
+        <label class="field"><span>开启</span><input type="checkbox" id="watchOn" /></label>
+        <label class="field"><span>关键词</span><input id="watchKeywords" placeholder="考研, 人工智能, 数据" /></label>
+        <label class="field"><span>订阅源</span><textarea id="watchFeeds" rows="3" placeholder="https://36kr.com/feed"></textarea></label>
+        <div class="row"><button class="ghost" id="watchRun">立即抓取</button></div>
       </div>
 
       <div class="glass panel">
@@ -1706,6 +1727,7 @@ if (typeof window !== "undefined") window.Planner = Planner;
       { id: "d6", title: "大数据技术基础", due: "2027-01-12", remainingMin: 420, chunk: 60, priority: 1, level: 2, hasPaper: false },
     ],
     checkins: {}, history: {}, todayPlan: null, focus: null, custom: {}, sessions: [], planBlocks: {}, evalChat: [],
+    watch: { on: true, keywords: [], feeds: ["https://36kr.com/feed", "https://sspai.com/feed"], lastRun: 0, digest: [] },
   };
 
   let state = load();
@@ -1734,7 +1756,9 @@ if (typeof window !== "undefined") window.Planner = Planner;
         sessions: Array.isArray(s.sessions) ? s.sessions : [],
         planBlocks: s.planBlocks && typeof s.planBlocks === "object" ? s.planBlocks : {},
         evalChat: Array.isArray(s.evalChat) ? s.evalChat : [],
+        watch: s.watch && typeof s.watch === "object" ? s.watch : null,
       });
+      if (!out.watch) out.watch = { on: true, keywords: [], feeds: ["https://36kr.com/feed", "https://sspai.com/feed"], lastRun: 0, digest: [] };
       return out;
     } catch (e) { return structuredClone(DEFAULTS); }
   }
@@ -3015,6 +3039,7 @@ if (el.dataset) el.dataset.date = g.keys[0];
     renderAppStats();
     renderDonut();
     renderSleep();
+    renderWatch();
     renderSessions();
     renderTrend();
     renderEval();
@@ -3589,6 +3614,131 @@ if (el.dataset) el.dataset.date = g.keys[0];
       window.NativeBridge.setReminderText(title, parts.join(""));
     } catch (e) {}
   }
+  /* ---------------- 主动关注（Feed 抓取） ---------------- */
+  let httpSeq = 0;
+  const httpWait = new Map();
+  window.__onHttpGet = function (id, text) {
+    const fn = httpWait.get(String(id));
+    if (fn) { httpWait.delete(String(id)); fn(text); }
+  };
+
+  function nativeGet(url) {
+    return new Promise((resolve) => {
+      if (!window.NativeBridge || !window.NativeBridge.httpGet) return resolve("");
+      const id = String(++httpSeq);
+      httpWait.set(id, resolve);
+      setTimeout(() => { if (httpWait.has(id)) { httpWait.delete(id); resolve(""); } }, 25000);
+      try { window.NativeBridge.httpGet(id, url); } catch (e) { httpWait.delete(id); resolve(""); }
+    });
+  }
+
+  async function getUrl(url) {
+    if (window.NativeBridge && window.NativeBridge.httpGet) return nativeGet(url);
+    try {
+      const r = await fetch(url, { mode: "cors" });
+      if (!r.ok) return "";
+      return (await r.text()).slice(0, 400000);
+    } catch (e) { return ""; }
+  }
+
+  function parseFeed(xml) {
+    const out = [];
+    const items = xml.split(/<item[\s>]/i).slice(1);
+    const entries = xml.split(/<entry[\s>]/i).slice(1);
+    const chunks = items.length ? items : entries;
+    chunks.slice(0, 40).forEach((chunk) => {
+      const t = (chunk.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "";
+      const u = (chunk.match(/<link[^>]*>([\s\S]*?)<\/link>/i) || [])[1] ||
+                (chunk.match(/<link[^>]*href="([^"]+)"/i) || [])[1] || "";
+      const d = (chunk.match(/<description[^>]*>([\s\S]*?)<\/description>/i) || [])[1] || "";
+      const clean = (x) => String(x).replace(/<!\[CDATA\[/g, "").replace(/\]\]>/g, "").replace(/<[^>]+>/g, "").trim();
+      const title = clean(t);
+      if (!title) return;
+      out.push({ t: title, u: clean(u), d: clean(d).slice(0, 120) });
+    });
+    return out;
+  }
+
+  function watchKeywords() {
+    const w = state.watch || {};
+    const list = (w.keywords || []).map((x) => String(x).trim()).filter(Boolean);
+    return list.length ? list : ["考研", "人工智能", "数据", "经济", "就业"];
+  }
+
+  async function runWatch(manual) {
+    const w = state.watch;
+    if (!w || !w.on) { if (manual) toast("先在设置里打开「主动关注」"); return 0; }
+    const feeds = (w.feeds || []).slice(0, 4);
+    if (!feeds.length) { if (manual) toast("先填一个 RSS 地址"); return 0; }
+    const kws = watchKeywords();
+    const items = [];
+    for (const url of feeds) {
+      const xml = await getUrl(url);
+      if (!xml || xml.startsWith("ERR")) continue;
+      const src = (url.match(/https?:\/\/([^\/]+)/) || [])[1] || "feed";
+      parseFeed(xml).forEach((it) => {
+        const hay = (it.t + " " + it.d).toLowerCase();
+        if (kws.some((k) => hay.includes(String(k).toLowerCase()))) {
+          items.push({ t: it.t, u: it.u, src });
+        }
+      });
+    }
+    const uniq = [];
+    const seen = new Set();
+    items.forEach((it) => { if (!seen.has(it.t)) { seen.add(it.t); uniq.push(it); } });
+
+    w.lastRun = Date.now();
+    w.digest = uniq.slice(0, 30).map((it) => ({ ...it, at: Date.now() }));
+    persist();
+    renderWatch();
+
+    if (uniq.length) {
+      if (window.NativeBridge && window.NativeBridge.notifyNow) {
+        const body = uniq.slice(0, 3).map((x) => "· " + x.t).join("\n");
+        try { window.NativeBridge.notifyNow("今日关注 " + uniq.length + " 条", body); } catch (e) {}
+      }
+      if (!manual) toast("抓到 " + uniq.length + " 条你关注的信息", 2600);
+    } else if (manual) {
+      toast("这次没抓到相关内容", 2200);
+    }
+    return uniq.length;
+  }
+
+  /** 每 6 小时自动跑一次 */
+  function watchTick() {
+    const w = state.watch;
+    if (!w || !w.on) return;
+    if (Date.now() - (w.lastRun || 0) < 6 * 3600 * 1000) return;
+    runWatch(false);
+  }
+
+  function renderWatch() {
+    const box = document.getElementById("watchList");
+    if (!box) return;
+    const w = state.watch || {};
+    const note = document.getElementById("watchNote");
+    if (note) {
+      if (w.lastRun) {
+        const d = new Date(w.lastRun);
+        note.textContent = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " 抓取";
+      } else note.textContent = "还没抓取过";
+    }
+    const items = (w.digest || []).slice(0, 12);
+    if (!items.length) {
+      box.innerHTML = '<p class="note small">还没有抓到内容。设好关键词，点「立即抓取」试试。</p>';
+      return;
+    }
+    box.innerHTML = items.map((it) => '<div class="watch-item"><span class="watch-title">' + esc(it.t) + '</span><span class="watch-src">' + esc(it.src || "") + "</span></div>").join("");
+    box.querySelectorAll(".watch-item").forEach((el, i) => {
+      el.addEventListener("click", () => {
+        const it = items[i];
+        if (!it || !it.u) return;
+        if (window.NativeBridge && window.NativeBridge.openUrl) window.NativeBridge.openUrl(it.u);
+        else window.open(it.u, "_blank");
+      });
+    });
+  }
+
   /* ---------------- 多端同步（GitHub Gist） ---------------- */
   const GIST_API = "https://api.github.com/gists";
   const ghHeaders = (token) => ({ authorization: "Bearer " + token, accept: "application/vnd.github+json" });
@@ -4009,6 +4159,22 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
       toast("已清空");
     });
 
+    const watchRun = document.getElementById("watchRun");
+    if (watchRun) {
+      watchRun.addEventListener("click", () => runWatch(true));
+      document.getElementById("watchOn").addEventListener("change", (e) => {
+        state.watch.on = e.target.checked; persist();
+      });
+      document.getElementById("watchKeywords").addEventListener("change", (e) => {
+        state.watch.keywords = e.target.value.split(/[,，\s]+/).filter(Boolean);
+        persist(); toast("已保存关键词");
+      });
+      document.getElementById("watchFeeds").addEventListener("change", (e) => {
+        state.watch.feeds = e.target.value.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+        persist(); toast("已保存订阅源");
+      });
+    }
+
     document.getElementById("evalSend").addEventListener("click", evalAsk);
     document.getElementById("evalQ").addEventListener("keydown", (e) => { if (e.key === "Enter") evalAsk(); });
 
@@ -4173,7 +4339,8 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
     switchView(["today", "ddl", "cal", "stats", "settings"].includes(v) ? v : "today");
     watchFrames();
 
-    setTimeout(() => { backfillPhoneDays(); pushReminderText(); }, 800);
+    setTimeout(() => { backfillPhoneDays(); pushReminderText(); watchTick(); }, 1200);
+    setInterval(watchTick, 3600 * 1000);
     if (window.NativeBridge && window.NativeBridge.scheduleReminder && state.settings.reminderHour > 0) {
       try { window.NativeBridge.scheduleReminder(state.settings.reminderHour, state.settings.reminderMinute || 0); } catch (e) {}
     }

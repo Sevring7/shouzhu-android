@@ -172,6 +172,69 @@ class MainActivity : AppCompatActivity() {
             val intent = android.content.Intent(a, ReminderReceiver::class.java)
             a.sendBroadcast(intent)
         }
+
+        /** 抓取网页/Feed 内容（绕开浏览器跨域），结果通过 window.__onHttpGet 回传 */
+        @JavascriptInterface
+        fun httpGet(reqId: String, url: String) {
+            val a = ref.get() ?: return
+            Thread {
+                var body = ""
+                try {
+                    val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 12000
+                    conn.readTimeout = 20000
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) ShouZhu/1.0")
+                    conn.setRequestProperty("Accept", "*/*")
+                    val code = conn.responseCode
+                    if (code in 200..299) {
+                        body = conn.inputStream.bufferedReader().use { it.readText() }.take(400_000)
+                    } else {
+                        body = "ERR HTTP " + code
+                    }
+                } catch (e: Exception) {
+                    body = "ERR " + (e.message ?: "network")
+                }
+                val quoted = org.json.JSONObject.quote(body)
+                a.runOnUiThread { a.evalJs("window.__onHttpGet && window.__onHttpGet($reqId, $quoted)") }
+            }.start()
+        }
+
+        /** 打开外部链接 */
+        @JavascriptInterface
+        fun openUrl(url: String) {
+            val a = ref.get() ?: return
+            try {
+                val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                a.startActivity(i)
+            } catch (e: Exception) {}
+        }
+
+        /** 立刻弹一条通知 */
+        @JavascriptInterface
+        fun notifyNow(title: String, body: String) {
+            val a = ref.get() ?: return
+            val nm = a.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(
+                    android.app.NotificationChannel("proactive", "主动提醒", android.app.NotificationManager.IMPORTANCE_DEFAULT)
+                )
+            }
+            val open = android.content.Intent(a, MainActivity::class.java).apply {
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            val pi = android.app.PendingIntent.getActivity(a, 7, open, android.app.PendingIntent.FLAG_IMMUTABLE)
+            val notif = androidx.core.app.NotificationCompat.Builder(a, "proactive")
+                .setSmallIcon(R.drawable.ic_timer)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build()
+            nm.notify(3001, notif)
+        }
+
         /** 原生直接调 DeepSeek，绕开浏览器跨域限制。结果通过 window.__onAiResult 回传。 */
         @JavascriptInterface
         fun aiChat(reqId: String, apiKey: String, payload: String) {
