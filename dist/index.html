@@ -3545,16 +3545,16 @@ if (el.dataset) el.dataset.date = g.keys[0];
       const y = state.checkins[yKey] || {};
       const yDone = Object.values(y.done || {}).reduce((a, b) => a + Number(b || 0), 0);
       const yFocus = Number(y.focusMin) || 0;
+      const yPhone = y.phoneH == null ? null : Number(y.phoneH);
       const blocks = (plan().plan[todayKey()] || []);
-      const first = blocks.find((b) => (state.todayPlan ? true : true));
       const total = blocks.reduce((s, b) => s + b.minutes, 0);
       const title = "今天 " + blocks.length + " 块 · 共 " + P.fmtMin(total);
       const parts = [];
-      parts.push("昨天完成 " + yDone + " 块，专注 " + P.fmtMin(yFocus) + "。");
+      if (yDone || yFocus) parts.push("昨天完成 " + yDone + " 块，专注 " + P.fmtMin(yFocus) + "。");
+      else parts.push("昨天没有记录完成的块。");
       if (blocks.length) parts.push("今天第一块：" + blocks[0].title + " " + blocks[0].minutes + " 分钟。");
       else parts.push("今天没有排块，去「安排」加一个 DDL。");
-      const c = checkin();
-      if (c.phoneH != null) parts.push("昨天手机 " + c.phoneH + " 小时，预算 " + state.settings.phoneBudgetH + "。");
+      if (yPhone != null) parts.push("昨天手机 " + yPhone + " 小时，预算 " + state.settings.phoneBudgetH + "。");
       window.NativeBridge.setReminderText(title, parts.join(""));
     } catch (e) {}
   }
@@ -4132,7 +4132,7 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
     switchView(["today", "ddl", "cal", "stats", "settings"].includes(v) ? v : "today");
     watchFrames();
 
-    setTimeout(pushReminderText, 800);
+    setTimeout(() => { backfillPhoneDays(); pushReminderText(); }, 800);
     if (window.NativeBridge && window.NativeBridge.scheduleReminder && state.settings.reminderHour > 0) {
       try { window.NativeBridge.scheduleReminder(state.settings.reminderHour, state.settings.reminderMinute || 0); } catch (e) {}
     }
@@ -4147,10 +4147,11 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
       // 每天 23:50 之后自动读一次手机数据，避免过了零点当天数据漏掉
       const hh = now().getHours(), mm = now().getMinutes();
       const ck = checkin();
-      if (hh === 23 && mm >= 50 && !ck.autoRead) {
+      if (hh === 23 && mm >= 58 && !ck.autoRead) {
         readNative(true);
         ck.autoRead = true;
         persist();
+        pushReminderText();
       }
 
       if (k === lastDay) return;
@@ -4187,6 +4188,34 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
     return got;
   }
   window.onNativeRefresh = function () { readNative(false); };
+
+  /** 读取指定日期（yyyy-MM-dd）的手机时长；没有桥返回 false */
+  function readNativeForDate(dateKey) {
+    if (!window.NativeBridge || !window.NativeBridge.readPhoneHoursForDate) return false;
+    try {
+      const h = window.NativeBridge.readPhoneHoursForDate(dateKey);
+      if (h != null && h >= 0) {
+        const rec = state.checkins[dateKey] || (state.checkins[dateKey] = {});
+        rec.phoneH = Math.round(Number(h) * 10) / 10;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  /** 补全最近 7 天缺的手机时长（App 打开/切回前台时调用） */
+  function backfillPhoneDays() {
+    if (!window.NativeBridge || !window.NativeBridge.readPhoneHoursForDate) return;
+    let changed = false;
+    for (let i = 1; i <= 7; i++) {
+      const k = P.ymd(new Date(now().getTime() - i * P.MS_DAY));
+      const rec = state.checkins[k] || {};
+      if (rec.phoneH == null) {
+        if (readNativeForDate(k)) changed = true;
+      }
+    }
+    if (changed) { persist(); renderAll(); }
+  }
 
   window.App = {
     setPhoneHours, seedDemo, renderAll, switchView, state: () => state,

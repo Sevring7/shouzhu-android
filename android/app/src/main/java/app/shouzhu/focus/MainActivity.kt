@@ -131,6 +131,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun readPhoneHoursForDate(date: String): Float {
+            val c = ctx ?: return -1f
+            return UsageStatsReader.hoursForDate(c, date)
+        }
+
+        @JavascriptInterface
         fun openUsageAccess() {
             ctx?.let { UsageStatsReader.openSettings(it) }
         }

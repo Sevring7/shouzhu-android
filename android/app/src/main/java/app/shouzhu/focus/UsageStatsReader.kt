@@ -33,20 +33,13 @@ object UsageStatsReader {
         }
     }
 
-    /** 今天 0 点 → 现在，按事件流统计每个包的前台毫秒数 */
-    private fun todayUsage(context: Context): Map<String, Long>? {
+    /** 指定区间内，按事件流统计每个包的前台毫秒数 */
+    private fun usageBetween(context: Context, start: Long, end: Long): Map<String, Long>? {
         if (!hasPermission(context)) return null
         return try {
             val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-            val now = System.currentTimeMillis()
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val start = cal.timeInMillis
-            val events = manager.queryEvents(start, now) ?: return null
+            val now = end
+            val events = manager.queryEvents(start, end) ?: return null
 
             val out = HashMap<String, Long>()
             val open = HashMap<String, Long>()
@@ -78,7 +71,11 @@ object UsageStatsReader {
 
     /** 今天 0 点到现在的前台小时数（不超过已经过去的时间） */
     fun foregroundHoursToday(context: Context): Float? {
-        val usage = todayUsage(context) ?: return null
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val usage = usageBetween(context, cal.timeInMillis, System.currentTimeMillis()) ?: return null
         val totalMs = usage.values.sum()
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance().apply {
@@ -92,7 +89,11 @@ object UsageStatsReader {
 
     /** 今天使用最多的前几个应用，返回 JSON：[{name, minutes}] */
     fun topAppsToday(context: Context, limit: Int = 6): String {
-        val usage = todayUsage(context) ?: return "[]"
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val usage = usageBetween(context, cal.timeInMillis, System.currentTimeMillis()) ?: return "[]"
         return try {
             val pm = context.packageManager
             val top = usage.entries.sortedByDescending { it.value }.take(limit * 2)
@@ -115,6 +116,28 @@ object UsageStatsReader {
             arr.toString()
         } catch (e: Exception) {
             "[]"
+        }
+    }
+
+    /** 读某一天（yyyy-MM-dd）的前台小时数；没有权限返回 -1 */
+    fun hoursForDate(context: Context, date: String): Float {
+        if (!hasPermission(context)) return -1f
+        return try {
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val day = fmt.parse(date) ?: return -1f
+            val cal = Calendar.getInstance().apply {
+                time = day
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            val start = cal.timeInMillis
+            val end = minOf(start + 24 * 3600_000L, System.currentTimeMillis())
+            if (end <= start) return 0f
+            val usage = usageBetween(context, start, end) ?: return -1f
+            val total = usage.values.sum().coerceIn(0L, end - start)
+            total.toFloat() / 3_600_000f
+        } catch (e: Exception) {
+            -1f
         }
     }
 
