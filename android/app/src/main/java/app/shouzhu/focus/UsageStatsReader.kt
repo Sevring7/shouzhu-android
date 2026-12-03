@@ -78,10 +78,6 @@ object UsageStatsReader {
         val usage = usageBetween(context, cal.timeInMillis, System.currentTimeMillis()) ?: return null
         val totalMs = usage.values.sum()
         val now = System.currentTimeMillis()
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
         val elapsed = (now - cal.timeInMillis).coerceAtLeast(1L)
         val capped = totalMs.coerceIn(0L, elapsed)
         return capped.toFloat() / 3_600_000f
