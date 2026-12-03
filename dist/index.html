@@ -507,7 +507,19 @@ body[data-scene="rose"] .mini-btn { color: #5a2f3c; background: rgba(90,47,60,.1
 .eval-item.good { color: var(--good); }
 .eval-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .eval-actions:empty { display: none; }
-.eval-chat { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+'.eval-chat {
+  margin-top: 12px; display: flex; flex-direction: column; gap: 10px;
+  max-height: 320px; overflow-y: auto; padding-right: 4px;
+}
+.msg { display: flex; flex-direction: column; max-width: 88%; }
+.msg.me { align-self: flex-end; align-items: flex-end; }
+.msg.coach { align-self: flex-start; align-items: flex-start; }
+.msg .bubble { padding: 9px 12px; border-radius: 14px; font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+.msg.me .bubble { background: rgba(255,255,255,.16); color: var(--ink); border-bottom-right-radius: 4px; }
+.msg.coach .bubble { background: rgba(255,255,255,.07); color: var(--ink-2); border-bottom-left-radius: 4px; }
+.msg-time { font-size: 9.5px; color: var(--ink-3); margin-top: 4px; }
+body[data-scene="rose"] .msg.me .bubble { background: rgba(90,47,60,.12); color: #5a2f3c; }
+body[data-scene="rose"] .msg.coach .bubble { background: rgba(90,47,60,.06); color: rgba(90,47,60,.8); }'
 .eval-chat-item { margin: 0; font-size: 12px; line-height: 1.8; font-weight: 300; color: var(--ink-2); }
 .eval-chat-item.user { color: var(--ink); }
 .eval-chat-item b { font-weight: 400; color: var(--ink-3); margin-right: 6px; }
@@ -786,7 +798,7 @@ html.lite * { transition: none !important; }
 
     <section class="view" id="view-stats" hidden>
       <div class="glass panel">
-        <div class="panel-head"><span>诊断</span><span class="dim" id="evalNote"></span></div>
+        <div class="panel-head"><span>诊断</span><span class="dim"><span id="evalNote"></span> <button class="link" id="chatClear">清空对话</button></span></div>
         <p class="eval-head" id="evalHead">—</p>
         <div class="eval-list" id="evalList"></div>
         <div class="eval-actions" id="evalActions"></div>
@@ -1693,7 +1705,7 @@ if (typeof window !== "undefined") window.Planner = Planner;
       { id: "d5", title: "大数据智能分析", due: "2026-12-29", remainingMin: 600, chunk: 60, priority: 1, level: 2, hasPaper: false },
       { id: "d6", title: "大数据技术基础", due: "2027-01-12", remainingMin: 420, chunk: 60, priority: 1, level: 2, hasPaper: false },
     ],
-    checkins: {}, history: {}, todayPlan: null, focus: null, custom: {}, sessions: [], planBlocks: {},
+    checkins: {}, history: {}, todayPlan: null, focus: null, custom: {}, sessions: [], planBlocks: {}, evalChat: [],
   };
 
   let state = load();
@@ -1721,6 +1733,7 @@ if (typeof window !== "undefined") window.Planner = Planner;
         custom: s.custom && typeof s.custom === "object" ? s.custom : {},
         sessions: Array.isArray(s.sessions) ? s.sessions : [],
         planBlocks: s.planBlocks && typeof s.planBlocks === "object" ? s.planBlocks : {},
+        evalChat: Array.isArray(s.evalChat) ? s.evalChat : [],
       });
       return out;
     } catch (e) { return structuredClone(DEFAULTS); }
@@ -3034,7 +3047,24 @@ if (el.dataset) el.dataset.date = g.keys[0];
     const box = document.getElementById("evalChat");
     if (!box) return;
     const chat = state.evalChat || [];
-    box.innerHTML = chat.map((m) => `<p class="eval-chat-item ${m.role}"><b>${m.role === "user" ? "你" : "诊断"}：</b>${esc(m.text)}</p>`).join("");
+    if (!chat.length) {
+      box.innerHTML = '<p class="note small">还没有对话。问一句试试，比如「我这周是不是排太满了」。</p>';
+      return;
+    }
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const fmtTime = (t) => {
+      if (!t) return "";
+      const d = new Date(t);
+      return (d.getMonth() + 1) + "/" + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    };
+    box.innerHTML = chat.map((m) => {
+      const mine = m.role === "user";
+      return `<div class="msg ${mine ? "me" : "coach"}">
+        <div class="bubble">${esc(m.text)}</div>
+        <div class="msg-time">${mine ? "你" : "诊断"} · ${fmtTime(m.t)}</div>
+      </div>`;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
   }
 
   function parseAdjust(q) {
@@ -3088,7 +3118,8 @@ if (el.dataset) el.dataset.date = g.keys[0];
     if (!q) return;
     const ev = P.evaluate({ now: now(), deadlines: state.deadlines, checkins: state.checkins, settings: state.settings, sessions: state.sessions || [] });
     state.evalChat = state.evalChat || [];
-    state.evalChat.push({ role: "user", text: q });
+    state.evalChat.push({ role: "user", text: q, t: Date.now() });
+    state.evalChat = state.evalChat.slice(-300);
     document.getElementById("evalQ").value = "";
 
     // 先看是不是在让我改设置/加块
@@ -3106,10 +3137,10 @@ if (el.dataset) el.dataset.date = g.keys[0];
       else if (asksTodayFocus) reply = `今天专注了 ${ev.today.focusMin} 分钟（${P.fmtMin(ev.today.focusMin)}）。`;
       else if (asksTodayPhone) reply = ev.today.phoneH == null ? "今天的手机时长还没记。" : `今天手机 ${ev.today.phoneH} 小时，预算 ${ev.stats.budget} 小时。`;
       else reply = "（本地判断）" + ev.findings.slice(0, 3).map((f) => f.text).join(" ");
-      state.evalChat.push({ role: "coach", text: reply });
+      state.evalChat.push({ role: "coach", text: reply, t: Date.now() });
       persist(); renderEvalChat(); return;
     }
-    state.evalChat.push({ role: "coach", text: "想一下…" });
+    state.evalChat.push({ role: "coach", text: "想一下…", t: Date.now() });
     persist(); renderEvalChat();
     try {
       const ctx = {
@@ -3132,7 +3163,7 @@ if (el.dataset) el.dataset.date = g.keys[0];
       try { parsed = JSON.parse(j.content); } catch (e) {}
       let text = parsed && parsed.reply ? String(parsed.reply).slice(0, 600) : String(j.content).slice(0, 600);
       if (applied.length) text = "已调整：" + applied.join("；") + "。" + text;
-      state.evalChat[state.evalChat.length - 1] = { role: "coach", text };
+      state.evalChat[state.evalChat.length - 1] = { role: "coach", text, t: Date.now() };
 
       const acts = parsed && Array.isArray(parsed.actions) ? parsed.actions : [];
       if (acts.length) {
@@ -3149,7 +3180,7 @@ if (el.dataset) el.dataset.date = g.keys[0];
         openActions(acts.map((a, i) => Object.assign({}, a, { desc: desc[i] })));
       }
     } catch (e) {
-      state.evalChat[state.evalChat.length - 1] = { role: "coach", text: "调用失败：" + e.message + "（先用本地判断）" };
+      state.evalChat[state.evalChat.length - 1] = { role: "coach", text: "调用失败：" + e.message + "（先用本地判断）", t: Date.now() };
     }
     persist(); renderEvalChat();
   }
@@ -3967,6 +3998,16 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
     }
     document.getElementById("actClose").addEventListener("click", closeActions);
     document.getElementById("actMask").addEventListener("click", closeActions);
+
+    const cc = document.getElementById("chatClear");
+    if (cc) cc.addEventListener("click", () => {
+      if (!(state.evalChat || []).length) return toast("还没有对话");
+      if (!confirm("清空诊断对话记录？")) return;
+      state.evalChat = [];
+      persist();
+      renderEvalChat();
+      toast("已清空");
+    });
 
     document.getElementById("evalSend").addEventListener("click", evalAsk);
     document.getElementById("evalQ").addEventListener("keydown", (e) => { if (e.key === "Enter") evalAsk(); });
