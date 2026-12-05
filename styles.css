@@ -377,8 +377,7 @@ body[data-scene="rose"] .sleep-item .bar i { background: #b06a86; }
 #watchFeeds { width: 100%; background: transparent; border: 1px solid var(--hair-2); border-radius: 10px; color: var(--ink); font: inherit; font-size: 11.5px; padding: 8px; resize: vertical; }
 /* ---------------- 八分格 ---------------- */
 .seg { display: flex; gap: 8px; margin-bottom: 12px; }
-.grid8 { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
-@media (min-width: 560px) { .grid8 { grid-template-columns: 1fr 1fr; } }
+.grid8 { display: block; margin-top: 10px; }
 .g8-cell { border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.05); padding: 10px 11px; }
 .g8-cell.week { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.09); }
 .g8-cell.today { border-color: rgba(255,255,255,.5); }
@@ -411,6 +410,51 @@ body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
   #weekPane { position: absolute; left: 0; top: 0; width: 100%; }
   .panel-head .link { display: none; }
 }
+/* ---------------- 八分格 v2 ---------------- */
+.wk-card {
+  border-radius: 22px; padding: 20px 18px;
+  background: rgba(255,255,255,.1); border: 1px solid var(--hair);
+  cursor: pointer;
+}
+.wk-range { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px; letter-spacing: .02em; color: var(--ink); }
+.wk-dow { font-size: 11px; color: var(--ink-3); letter-spacing: .08em; }
+.wk-plan { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.wk-plan-item.done { text-decoration: line-through; opacity: .45; }
+.wk-empty { color: var(--ink-3); font-size: 12px; }
+.wk-stats { display: flex; flex-wrap: wrap; gap: 16px 18px; margin-top: 18px; font-size: 10px; color: var(--ink-3); letter-spacing: .06em; }
+.wk-stats b { display: block; font-weight: 400; font-size: 16px; color: var(--ink); letter-spacing: 0; margin-bottom: 2px; }
+.wk-hint { margin-top: 16px; font-size: 10.5px; color: var(--ink-3); letter-spacing: .04em; }
+
+.pano { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(118px, 1fr)); gap: 8px; }
+.pano-cell {
+  border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.05);
+  padding: 8px 9px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
+}
+.pano-cell.plan { background: rgba(255,255,255,.1); }
+.pano-cell.today { border-color: rgba(255,255,255,.55); }
+.pano-cell.star { border-color: #ffcf5c; }
+.pano-head { font-size: 11.5px; color: var(--ink); display: flex; align-items: baseline; gap: 5px; }
+.pano-date { font-size: 9.5px; color: var(--ink-3); }
+.pano-star { margin-left: auto; color: #ffcf5c; font-size: 12px; }
+.pano-tasklist { display: flex; flex-direction: column; gap: 3px; }
+.pano-task { font-size: 10.5px; color: var(--ink-2); line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pano-task.done { text-decoration: line-through; opacity: .45; }
+.pano-empty, .pano-none { font-size: 10px; color: var(--ink-3); }
+.pano-period { display: flex; gap: 4px; align-items: baseline; flex-wrap: nowrap; overflow: hidden; }
+.pano-p { font-size: 9px; color: var(--ink-3); flex: 0 0 auto; }
+.pano-item { font-size: 9.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pano-item.done { text-decoration: line-through; opacity: .45; }
+.pano-foot { margin-top: auto; font-size: 9px; color: var(--ink-3); }
+.day-detail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.day-star { font-size: 18px; color: var(--ink-3); cursor: pointer; }
+.day-star.on { color: #ffcf5c; }
+.day-period { margin-top: 14px; }
+body[data-scene="rose"] .wk-card { background: rgba(255,255,255,.55); border-color: rgba(90,47,60,.12); }
+body[data-scene="rose"] .pano-cell { background: rgba(255,255,255,.4); border-color: rgba(90,47,60,.12); }
+body[data-scene="rose"] .pano-cell.plan { background: rgba(255,255,255,.6); }
+body[data-scene="rose"] .pano-cell.star { border-color: #d9902b; }
+body[data-scene="rose"] .pano-star, body[data-scene="rose"] .day-star.on { color: #d9902b; }
+
 /* ---------------- 悬浮计时条 ---------------- */''
 .mini {
   position: fixed; right: 14px; bottom: 86px; z-index: 60;

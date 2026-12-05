@@ -199,6 +199,36 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
 
+
+        /** 把 canvas 导出的 PNG 存进系统相册（Pictures/守住） */
+        @JavascriptInterface
+        fun saveImage(dataUrl: String): String {
+            val a = ref.get() ?: return ""
+            return try {
+                val b64 = dataUrl.substringAfter("base64,", "")
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                val name = "shouzhu-" + System.currentTimeMillis() + ".png"
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/守住")
+                    }
+                    val uri = a.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return ""
+                    a.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    "Pictures/守住/" + name
+                } else {
+                    val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "守住")
+                    dir.mkdirs()
+                    val f = java.io.File(dir, name)
+                    f.writeBytes(bytes)
+                    android.media.MediaScannerConnection.scanFile(a, arrayOf(f.absolutePath), null, null)
+                    "Pictures/守住/" + f.name
+                }
+            } catch (e: Exception) {
+                ""
+            }
+        }
         /** 打开外部链接 */
         @JavascriptInterface
         fun openUrl(url: String) {

@@ -394,8 +394,7 @@ body[data-scene="rose"] .sleep-item .bar i { background: #b06a86; }
 #watchFeeds { width: 100%; background: transparent; border: 1px solid var(--hair-2); border-radius: 10px; color: var(--ink); font: inherit; font-size: 11.5px; padding: 8px; resize: vertical; }
 /* ---------------- 八分格 ---------------- */
 .seg { display: flex; gap: 8px; margin-bottom: 12px; }
-.grid8 { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
-@media (min-width: 560px) { .grid8 { grid-template-columns: 1fr 1fr; } }
+.grid8 { display: block; margin-top: 10px; }
 .g8-cell { border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.05); padding: 10px 11px; }
 .g8-cell.week { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.09); }
 .g8-cell.today { border-color: rgba(255,255,255,.5); }
@@ -428,6 +427,51 @@ body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
   #weekPane { position: absolute; left: 0; top: 0; width: 100%; }
   .panel-head .link { display: none; }
 }
+/* ---------------- 八分格 v2 ---------------- */
+.wk-card {
+  border-radius: 22px; padding: 20px 18px;
+  background: rgba(255,255,255,.1); border: 1px solid var(--hair);
+  cursor: pointer;
+}
+.wk-range { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px; letter-spacing: .02em; color: var(--ink); }
+.wk-dow { font-size: 11px; color: var(--ink-3); letter-spacing: .08em; }
+.wk-plan { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.wk-plan-item.done { text-decoration: line-through; opacity: .45; }
+.wk-empty { color: var(--ink-3); font-size: 12px; }
+.wk-stats { display: flex; flex-wrap: wrap; gap: 16px 18px; margin-top: 18px; font-size: 10px; color: var(--ink-3); letter-spacing: .06em; }
+.wk-stats b { display: block; font-weight: 400; font-size: 16px; color: var(--ink); letter-spacing: 0; margin-bottom: 2px; }
+.wk-hint { margin-top: 16px; font-size: 10.5px; color: var(--ink-3); letter-spacing: .04em; }
+
+.pano { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(118px, 1fr)); gap: 8px; }
+.pano-cell {
+  border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.05);
+  padding: 8px 9px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
+}
+.pano-cell.plan { background: rgba(255,255,255,.1); }
+.pano-cell.today { border-color: rgba(255,255,255,.55); }
+.pano-cell.star { border-color: #ffcf5c; }
+.pano-head { font-size: 11.5px; color: var(--ink); display: flex; align-items: baseline; gap: 5px; }
+.pano-date { font-size: 9.5px; color: var(--ink-3); }
+.pano-star { margin-left: auto; color: #ffcf5c; font-size: 12px; }
+.pano-tasklist { display: flex; flex-direction: column; gap: 3px; }
+.pano-task { font-size: 10.5px; color: var(--ink-2); line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pano-task.done { text-decoration: line-through; opacity: .45; }
+.pano-empty, .pano-none { font-size: 10px; color: var(--ink-3); }
+.pano-period { display: flex; gap: 4px; align-items: baseline; flex-wrap: nowrap; overflow: hidden; }
+.pano-p { font-size: 9px; color: var(--ink-3); flex: 0 0 auto; }
+.pano-item { font-size: 9.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pano-item.done { text-decoration: line-through; opacity: .45; }
+.pano-foot { margin-top: auto; font-size: 9px; color: var(--ink-3); }
+.day-detail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.day-star { font-size: 18px; color: var(--ink-3); cursor: pointer; }
+.day-star.on { color: #ffcf5c; }
+.day-period { margin-top: 14px; }
+body[data-scene="rose"] .wk-card { background: rgba(255,255,255,.55); border-color: rgba(90,47,60,.12); }
+body[data-scene="rose"] .pano-cell { background: rgba(255,255,255,.4); border-color: rgba(90,47,60,.12); }
+body[data-scene="rose"] .pano-cell.plan { background: rgba(255,255,255,.6); }
+body[data-scene="rose"] .pano-cell.star { border-color: #d9902b; }
+body[data-scene="rose"] .pano-star, body[data-scene="rose"] .day-star.on { color: #d9902b; }
+
 /* ---------------- 悬浮计时条 ---------------- */''
 .mini {
   position: fixed; right: 14px; bottom: 86px; z-index: 60;
@@ -3984,7 +4028,7 @@ if (el.dataset) el.dataset.date = g.keys[0];
     taskRef = null;
   }
 
-  function renderWeek() {
+  function renderWeekLegacy() {
     const start = weekStartRef;
     const w = weekData(start);
     const days = WG.weekDays(start);
@@ -4148,6 +4192,276 @@ if (el.dataset) el.dataset.date = g.keys[0];
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       toast("已导出图片", 2200);
     }, "image/png");
+  }
+
+  /* ---------------- 八分格 v2 ---------------- */
+  let weekView = "summary";
+  let weekViewDay = null;
+
+  function dayStats(dayKey) {
+    const c = state.checkins[dayKey] || {};
+    const done = Object.values(c.done || {}).reduce((a, b) => a + Number(b || 0), 0);
+    return {
+      phoneH: c.phoneH == null ? null : Number(c.phoneH),
+      focusMin: Number(c.focusMin) || 0,
+      done,
+      bed: c.bed || null,
+      wake: c.wake || null,
+      sleepH: sleepHours(c.bed, c.wake),
+    };
+  }
+
+  function weekTotals(days) {
+    let phone = 0, phoneDays = 0, focus = 0, done = 0, sleepSum = 0, sleepDays = 0;
+    days.forEach((d) => {
+      const st = dayStats(d.key);
+      if (st.phoneH != null) { phone += st.phoneH; phoneDays++; }
+      focus += st.focusMin;
+      done += st.done;
+      if (st.sleepH) { sleepSum += st.sleepH; sleepDays++; }
+    });
+    return {
+      phone: phoneDays ? phone / phoneDays : null,
+      focus,
+      done,
+      sleep: sleepDays ? sleepSum / sleepDays : null,
+      days: days.length,
+    };
+  }
+
+  function renderWeek() {
+    const pane = document.getElementById("weekPane");
+    if (!pane) return;
+    const box = document.getElementById("grid8");
+    box.innerHTML = "";
+    if (weekView === "summary") renderWeekSummary(box);
+    else if (weekView === "panorama") renderWeekPanorama(box);
+    else renderWeekDay(box);
+  }
+
+  /* —— 汇总卡 —— */
+  function renderWeekSummary(box) {
+    const start = weekStartRef;
+    const end = new Date(start.getTime() + 6 * 86400000);
+    const days = WG.weekDays(start);
+    const w = weekData(start);
+    const t = weekTotals(days);
+    const planDone = w.weekPlan.filter((x) => x.done).length;
+    document.getElementById("weekTitle").textContent = "八分格";
+
+    const card = document.createElement("div");
+    card.className = "wk-card";
+    const label = (start.getMonth() + 1) + "月" + start.getDate() + "日 – " + (end.getMonth() + 1) + "月" + end.getDate() + "日";
+    card.innerHTML =
+      '<div class="wk-range">' + label + '<span class="wk-dow">第 ' + (Math.ceil((start - new Date(start.getFullYear(), 0, 1)) / 86400000 / 7) + 1) + ' 周</span></div>' +
+      '<div class="wk-plan">' + (w.weekPlan.length
+        ? w.weekPlan.slice(0, 4).map((x) => '<span class="wk-plan-item' + (x.done ? " done" : "") + '">' + (x.done ? "✓ " : "· ") + esc(x.text) + "</span>").join("")
+        : '<span class="wk-empty">本周计划还没写</span>') + "</div>" +
+      '<div class="wk-stats">' +
+        '<span><b>' + planDone + "/" + w.weekPlan.length + "</b>计划</span>" +
+        '<span><b>' + t.done + "</b>完成块</span>" +
+        '<span><b>' + P.fmtMin(t.focus) + "</b>专注</span>" +
+        '<span><b>' + (t.phone != null ? t.phone.toFixed(1) + "h" : "—") + "</b>手机</span>" +
+        '<span><b>' + (t.sleep != null ? t.sleep.toFixed(1) + "h" : "—") + "</b>睡眠</span>" +
+      "</div>" +
+      '<div class="wk-hint">点开看这一周的全景 →</div>';
+
+    card.addEventListener("click", () => { weekView = "panorama"; renderWeek(); });
+    box.appendChild(card);
+
+    const tip = document.createElement("p");
+    tip.className = "note small";
+    tip.style.marginTop = "12px";
+    tip.textContent = "左右滑动可切换上一周 / 下一周";
+    box.appendChild(tip);
+
+    // 左右滑动换周
+    const host = document.getElementById("weekPane");
+    if (host && !host.dataset.swipe) {
+      host.dataset.swipe = "1";
+      let sx = 0, sy = 0, tracking = false;
+      host.addEventListener("touchstart", (e) => {
+        const t0 = e.touches[0]; sx = t0.clientX; sy = t0.clientY; tracking = true;
+      }, { passive: true });
+      host.addEventListener("touchend", (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const t1 = e.changedTouches[0];
+        const dx = t1.clientX - sx, dy = t1.clientY - sy;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (weekView === "day") return;
+          weekShift(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
+  }
+
+  /* —— 全景：2 列 × 4 行 —— */
+  function renderWeekPanorama(box) {
+    const days = WG.weekDays(weekStartRef);
+    const w = weekData(weekStartRef);
+    const todayK = todayKey();
+    document.getElementById("weekTitle").textContent = "全景";
+    const grid = document.createElement("div");
+    grid.className = "pano";
+
+    const planCell = document.createElement("div");
+    planCell.className = "pano-cell plan";
+    planCell.innerHTML = '<div class="pano-head">本周计划</div>' +
+      '<div class="pano-tasklist">' + (w.weekPlan.length
+        ? w.weekPlan.slice(0, 6).map((x) => '<div class="pano-task' + (x.done ? " done" : "") + '">' + (x.done ? "✓ " : "· ") + esc(x.text) + "</div>").join("")
+        : '<div class="pano-empty">空着也没关系</div>') + "</div>";
+    planCell.addEventListener("click", () => { weekView = "summary"; renderWeek(); });
+    grid.appendChild(planCell);
+
+    days.forEach((day) => {
+      const d = w.days[day.key] || {};
+      const cell = document.createElement("div");
+      cell.className = "pano-cell" + (day.key === todayK ? " today" : "") + (d.important ? " star" : "");
+      const taskCount = WG.PERIODS.reduce((n, p) => n + (d[p] || []).length, 0);
+      const doneCount = WG.PERIODS.reduce((n, p) => n + (d[p] || []).filter((x) => x.done).length, 0);
+      cell.innerHTML =
+        '<div class="pano-head">' + day.label + '<span class="pano-date">' + day.key.slice(5) + "</span>" +
+        (d.important ? '<span class="pano-star">★</span>' : "") + "</div>" +
+        WG.PERIODS.map((p) => {
+          const arr = d[p] || [];
+          return '<div class="pano-period"><span class="pano-p">' + WG.PERIOD_LABEL[p] + "</span>" +
+            (arr.length ? arr.slice(0, 3).map((x) => '<span class="pano-item' + (x.done ? " done" : "") + '">' + esc(x.text.slice(0, 8)) + "</span>").join("")
+              : '<span class="pano-none">—</span>') + "</div>";
+        }).join("") +
+        '<div class="pano-foot">' + doneCount + "/" + taskCount + " 完成</div>";
+      cell.addEventListener("click", () => { weekView = "day"; weekViewDay = day.key; renderWeek(); });
+      grid.appendChild(cell);
+    });
+
+    box.appendChild(grid);
+    const back = document.createElement("p");
+    back.className = "note small";
+    back.style.marginTop = "10px";
+    back.textContent = "点某一天看详细安排 · 左右滑动换周";
+    box.appendChild(back);
+  }
+
+  /* —— 单日详情 —— */
+  function renderWeekDay(box) {
+    const dayKey = weekViewDay;
+    const days = WG.weekDays(weekStartRef);
+    const day = days.find((x) => x.key === dayKey) || days[0];
+    const w = weekData(weekStartRef);
+    const d = w.days[day.key] || { morning: [], afternoon: [], evening: [], important: false, notes: "" };
+    const st = dayStats(day.key);
+    document.getElementById("weekTitle").textContent = day.label + " " + day.key.slice(5);
+
+    const head = document.createElement("div");
+    head.className = "day-detail-head";
+    head.innerHTML = '<button class="link" id="dayBack">← 全景</button>' +
+      '<span class="day-star' + (d.important ? " on" : "") + '">★</span>';
+    head.querySelector("#dayBack").addEventListener("click", () => { weekView = "panorama"; renderWeek(); });
+    head.querySelector(".day-star").addEventListener("click", () => {
+      d.important = !d.important; saveWeek(); renderWeek();
+    });
+    box.appendChild(head);
+
+    const stats = document.createElement("div");
+    stats.className = "wk-stats";
+    stats.innerHTML =
+      '<span><b>' + P.fmtMin(st.focusMin) + "</b>专注</span>" +
+      '<span><b>' + (st.phoneH != null ? st.phoneH + "h" : "—") + "</b>手机</span>" +
+      '<span><b>' + (st.sleepH ? st.sleepH + "h" : "—") + "</b>睡眠</span>" +
+      '<span><b>' + st.done + "</b>完成块</span>";
+    box.appendChild(stats);
+
+    WG.PERIODS.forEach((p) => {
+      const sec = document.createElement("div");
+      sec.className = "day-period";
+      sec.innerHTML = '<div class="g8-period-label">' + WG.PERIOD_LABEL[p] + '</div>';
+      (d[p] || []).forEach((t) => sec.appendChild(taskRow(day.key, p, t)));
+      const add = document.createElement("div");
+      add.className = "g8-add";
+      add.textContent = "＋ 加一条";
+      add.addEventListener("click", () => {
+        const text = prompt(WG.PERIOD_LABEL[p] + "要做什么？");
+        if (!text || !text.trim()) return;
+        d[p].push(WG.newTask(text.trim()));
+        saveWeek(); renderWeek();
+      });
+      sec.appendChild(add);
+      box.appendChild(sec);
+    });
+
+    const notes = document.createElement("textarea");
+    notes.className = "g8-notes";
+    notes.rows = 2;
+    notes.placeholder = "复盘：没做完的原因 / 心情";
+    notes.value = d.notes || "";
+    notes.addEventListener("change", () => { d.notes = notes.value; saveWeek(); });
+    box.appendChild(notes);
+  }
+
+  /* —— 导出：存相册 —— */
+  function exportWeekImage() {
+    const days = WG.weekDays(weekStartRef);
+    const w = weekData(weekStartRef);
+    const start = weekStartRef, end = new Date(start.getTime() + 6 * 86400000);
+    const W = 1240, H = 1754, pad = 48;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#222";
+    ctx.font = "bold 34px system-ui, sans-serif";
+    const label = (start.getMonth() + 1) + "月" + start.getDate() + "日 – " + (end.getMonth() + 1) + "月" + end.getDate() + "日";
+    ctx.fillText("守住 · 八分格  " + label, pad, 70);
+
+    const cols = 2, rows = 4, gap = 18;
+    const cw = (W - pad * 2 - gap) / cols;
+    const ch = (H - 110 - pad - gap * (rows - 1)) / rows;
+    const cells = [{ title: "本周计划", lines: w.weekPlan.map((t) => (t.done ? "☑ " : "☐ ") + t.text) }];
+    days.forEach((day) => {
+      const d = w.days[day.key] || {};
+      const lines = [];
+      WG.PERIODS.forEach((p) => {
+        const arr = d[p] || [];
+        if (!arr.length) return;
+        lines.push(WG.PERIOD_LABEL[p]);
+        arr.forEach((t) => lines.push("  " + (t.done ? "☑ " : "☐ ") + t.text + (t.minutes ? " (" + t.minutes + "m)" : "")));
+      });
+      if (d.notes) lines.push("复盘：" + d.notes);
+      cells.push({ title: day.label + " " + day.key.slice(5) + (d.important ? " ★" : ""), lines });
+    });
+
+    cells.forEach((c, i) => {
+      const cx = pad + (i % cols) * (cw + gap);
+      const cy = 110 + Math.floor(i / cols) * (ch + gap);
+      ctx.strokeStyle = "#bbb"; ctx.lineWidth = 2;
+      ctx.strokeRect(cx, cy, cw, ch);
+      ctx.fillStyle = "#111"; ctx.font = "bold 22px system-ui, sans-serif";
+      ctx.fillText(c.title, cx + 16, cy + 34);
+      ctx.font = "19px system-ui, sans-serif"; ctx.fillStyle = "#333";
+      let y = cy + 64;
+      c.lines.forEach((line) => {
+        let text = line;
+        while (text.length && y <= cy + ch - 14) {
+          ctx.fillText(text.slice(0, 18), cx + 16, y);
+          text = text.slice(18);
+          y += 26;
+        }
+      });
+    });
+
+    const dataUrl = cv.toDataURL("image/png");
+    if (window.NativeBridge && window.NativeBridge.saveImage) {
+      try {
+        const path = window.NativeBridge.saveImage(dataUrl);
+        toast(path && path.indexOf("Pictures") >= 0 ? "已保存到相册：" + path : "已保存到相册", 2800);
+        return;
+      } catch (e) { toast("保存失败：" + e.message, 2600); return; }
+    }
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = "守住-八分格.png";
+    a.click();
+    toast("已导出图片", 2200);
   }
 
   /* ---------------- 多端同步（GitHub Gist） ---------------- */
@@ -4595,7 +4909,7 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
           document.getElementById("weekPane").hidden = calMode !== "week";
           const monthPanel = document.querySelector("#view-cal .glass.panel:not(#weekPane)");
           if (monthPanel) monthPanel.hidden = calMode === "week";
-          if (calMode === "week") renderWeek(); else renderCalendar();
+          if (calMode === "week") { weekView = "summary"; renderWeek(); } else renderCalendar();
         });
       });
       document.getElementById("wkPrev").addEventListener("click", () => weekShift(-1));
