@@ -355,13 +355,13 @@ body[data-scene="rose"] .phone input::placeholder { color: rgba(90,47,60,.4); }
 .noise-row .chip { font-size: 11px; padding: 6px 12px; }
 .noise-row .chip.active { background: rgba(255,255,255,.18); color: var(--ink); border-color: rgba(255,255,255,.5); }
 body[data-scene="rose"] .noise-row .chip.active { background: rgba(90,47,60,.12); border-color: rgba(90,47,60,.35); }
-'.sleep-row { align-items: center; gap: 8px; }
+.sleep-row { align-items: center; gap: 8px; }
 .sleep-row input[type="time"] {
   background: transparent; border: none; border-bottom: 1px solid var(--hair-2);
   color: var(--ink); font: inherit; font-size: 12px; padding: 4px 2px; width: 74px;
 }
 
-'.sleep-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sleep-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .sleep-item { cursor: pointer; display: grid; grid-template-columns: 62px 1fr 52px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--ink-2); }
 .sleep-item .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); position: relative; overflow: hidden; }
 .sleep-item .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar-focus); border-radius: 3px; }
@@ -410,12 +410,12 @@ body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
   #weekPane { position: absolute; left: 0; top: 0; width: 100%; }
   .panel-head .link { display: none; }
 }
-'/* ---------------- 八分格 v2 ---------------- */
-'#weekPane .panel-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+/* ---------------- 八分格 v2 ---------------- */
+#weekPane .panel-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 #weekPane .panel-head > span:first-child { font-size: 15px; letter-spacing: .04em; white-space: nowrap; display: block; }
 #weekPane .panel-head .dim { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; }
-#weekPane .panel-head .dim .link { font-size: 11px; }'
-'
+#weekPane .panel-head .dim .link { font-size: 11px; }
+
 .wk-card {
   border-radius: 34px; padding: 26px 24px;
   background: rgba(255,255,255,.1); border: 1px solid var(--hair);
@@ -426,8 +426,8 @@ body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
 .wk-plan { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
 .wk-plan-item.done { text-decoration: line-through; opacity: .45; }
 .wk-empty { color: var(--ink-3); font-size: 12px; }
-.wk-stats { display: flex; flex-wrap: wrap; gap: 16px 18px; margin-top: 18px; font-size: 10px; color: var(--ink-3); letter-spacing: .06em; }
-.wk-stats b { display: block; font-weight: 400; font-size: 16px; color: var(--ink); letter-spacing: 0; margin-bottom: 2px; }
+.wk-stats { display: flex; flex-wrap: wrap; gap: 14px 12px; margin-top: 18px; font-size: 9.5px; color: var(--ink-3); letter-spacing: .02em; }
+.wk-stats b { display: block; font-weight: 400; font-size: 15px; color: var(--ink); letter-spacing: 0; margin-bottom: 2px; }
 .wk-hint { margin-top: 16px; font-size: 10.5px; color: var(--ink-3); letter-spacing: .04em; }
 
 .pano { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(118px, 1fr)); gap: 8px; }
@@ -555,14 +555,14 @@ body[data-scene="rose"] .mini-btn { color: #5a2f3c; background: rgba(90,47,60,.1
 .cal-d { font-size: 10.5px; color: var(--ink); line-height: 1; text-align: center; }
 .cal-m { display: none; }
 .cal-f { display: none; }
-'.cal-due { display: none; }
+.cal-due { display: none; }
 .cal-bars { display: flex; flex-direction: row; gap: 3px; justify-content: center; margin-top: 4px; }
 .cal-bar { display: block; width: 5px; height: 5px; border-radius: 50%; flex: 0 0 5px; }
 .cal-bar.future { background: #e8b46a; }
 .cal-bar.past { background: rgba(220, 120, 120, .75); }
 .cal-bar.done { background: rgba(120, 200, 150, .8); }
 .cal-more { font-size: 8px; color: var(--ink-3); line-height: 1; align-self: center; }
-.cal-dot { position: absolute; top: 4px; right: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--bar-focus); }'
+.cal-dot { position: absolute; top: 4px; right: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--bar-focus); }
 
 /* 日历上的 DDL 标注 */
 .cal-due-name { display: none; }
@@ -639,7 +639,7 @@ body[data-scene="rose"] .mini-btn { color: #5a2f3c; background: rgba(90,47,60,.1
 .eval-item.good { color: var(--good); }
 .eval-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .eval-actions:empty { display: none; }
-'.eval-chat {
+.eval-chat {
   margin-top: 12px; display: flex; flex-direction: column; gap: 10px;
   max-height: 320px; overflow-y: auto; padding-right: 4px;
 }
@@ -651,7 +651,7 @@ body[data-scene="rose"] .mini-btn { color: #5a2f3c; background: rgba(90,47,60,.1
 .msg.coach .bubble { background: rgba(255,255,255,.07); color: var(--ink-2); border-bottom-left-radius: 4px; }
 .msg-time { font-size: 9.5px; color: var(--ink-3); margin-top: 4px; }
 body[data-scene="rose"] .msg.me .bubble { background: rgba(90,47,60,.12); color: #5a2f3c; }
-body[data-scene="rose"] .msg.coach .bubble { background: rgba(90,47,60,.06); color: rgba(90,47,60,.8); }'
+body[data-scene="rose"] .msg.coach .bubble { background: rgba(90,47,60,.06); color: rgba(90,47,60,.8); }
 .eval-chat-item { margin: 0; font-size: 12px; line-height: 1.8; font-weight: 300; color: var(--ink-2); }
 .eval-chat-item.user { color: var(--ink); }
 .eval-chat-item b { font-weight: 400; color: var(--ink-3); margin-right: 6px; }
