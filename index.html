@@ -121,11 +121,12 @@
       </div>
 
       <div class="glass panel" id="weekPane" hidden>
-        <div class="panel-head">
-          <span id="weekTitle">本周</span>
-          <span class="dim">
+        <div class="panel-head" style="display:block">
+          <span id="weekTitle" style="display:block;margin-bottom:8px">本周</span>
+          <span class="dim" style="display:flex;flex-wrap:wrap;gap:6px 16px">
             <button class="link" id="wkPrev">上一周</button>
             <button class="link" id="wkToday">本周</button>
+            <button class="link" id="wkTodayDay">本天</button>
             <button class="link" id="wkNext">下一周</button>
             <button class="link" id="wkSync">同步规划</button>
             <button class="link" id="wkExport">导出</button>
@@ -230,6 +231,7 @@
           <button class="scene-dot" data-scene="forest"><i class="s-forest"></i>林</button>
           <button class="scene-dot" data-scene="night"><i class="s-night"></i>夜</button>
           <button class="scene-dot" data-scene="rose"><i class="s-rose"></i>霞</button>
+          <button class="scene-dot" data-scene="violet"><i class="s-violet"></i>紫</button>
         </div>
       </div>
 
