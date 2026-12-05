@@ -392,6 +392,42 @@ body[data-scene="rose"] .sleep-item .bar i { background: #b06a86; }
 .watch-title { flex: 1; font-size: 12px; line-height: 1.6; color: var(--ink); }
 .watch-src { font-size: 10px; color: var(--ink-3); flex: 0 0 auto; }
 #watchFeeds { width: 100%; background: transparent; border: 1px solid var(--hair-2); border-radius: 10px; color: var(--ink); font: inherit; font-size: 11.5px; padding: 8px; resize: vertical; }
+/* ---------------- 八分格 ---------------- */
+.seg { display: flex; gap: 8px; margin-bottom: 12px; }
+.grid8 { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+@media (min-width: 560px) { .grid8 { grid-template-columns: 1fr 1fr; } }
+.g8-cell { border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.05); padding: 10px 11px; }
+.g8-cell.week { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.09); }
+.g8-cell.today { border-color: rgba(255,255,255,.5); }
+.g8-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); margin-bottom: 6px; }
+.g8-head .dow { font-weight: 400; }
+.g8-head .date { font-size: 10px; color: var(--ink-3); }
+.g8-head .star { margin-left: auto; font-size: 13px; color: var(--ink-3); cursor: pointer; }
+.g8-head .star.on { color: #ffcf5c; }
+.g8-period { margin-top: 8px; }
+.g8-period-label { font-size: 9.5px; letter-spacing: .12em; color: var(--ink-3); margin-bottom: 3px; }
+.g8-task { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); cursor: pointer; }
+.g8-task .box { flex: 0 0 12px; height: 12px; margin-top: 3px; border-radius: 3px; border: 1px solid var(--hair-2); }
+.g8-task.done .box { background: var(--bar-focus); border-color: transparent; }
+.g8-task.done .txt { text-decoration: line-through; opacity: .55; }
+.g8-task.overdue .txt { color: #ff8f8f; }
+.g8-task .txt { flex: 1; word-break: break-word; }
+.g8-task .min { font-size: 9.5px; color: var(--ink-3); flex: 0 0 auto; }
+.g8-task .del { font-size: 10px; color: var(--ink-3); flex: 0 0 auto; padding-left: 2px; }
+.g8-add { font-size: 10.5px; color: var(--ink-3); padding: 3px 0; cursor: pointer; }
+.g8-notes { width: 100%; margin-top: 8px; background: transparent; border: none; border-top: 1px dashed var(--hair-2); color: var(--ink-3); font: inherit; font-size: 10.5px; padding: 6px 0 2px; resize: none; }
+body[data-scene="rose"] .g8-cell { background: rgba(255,255,255,.42); border-color: rgba(90,47,60,.12); }
+body[data-scene="rose"] .g8-cell.week { background: rgba(255,255,255,.6); }
+body[data-scene="rose"] .g8-task.overdue .txt { color: #c23b5e; }
+body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
+
+/* 打印/导出 PDF 时只留八分格 */
+@media print {
+  body * { visibility: hidden; }
+  #weekPane, #weekPane * { visibility: visible; }
+  #weekPane { position: absolute; left: 0; top: 0; width: 100%; }
+  .panel-head .link { display: none; }
+}
 /* ---------------- 悬浮计时条 ---------------- */''
 .mini {
   position: fixed; right: 14px; bottom: 86px; z-index: 60;
@@ -794,6 +830,26 @@ html.lite * { transition: none !important; }
     </section>
 
     <section class="view" id="view-cal" hidden>
+      <div class="seg" id="calSeg">
+        <button class="chip active" data-mode="month">月历</button>
+        <button class="chip" data-mode="week">八分格</button>
+      </div>
+
+      <div class="glass panel" id="weekPane" hidden>
+        <div class="panel-head">
+          <span id="weekTitle">本周</span>
+          <span class="dim">
+            <button class="link" id="wkPrev">上一周</button>
+            <button class="link" id="wkToday">本周</button>
+            <button class="link" id="wkNext">下一周</button>
+            <button class="link" id="wkSync">同步规划</button>
+            <button class="link" id="wkExport">导出</button>
+          </span>
+        </div>
+        <p class="note small" id="weekHint">一张 A4 对折三次：1 格本周计划 + 7 天，每天早/中/晚。只写"这个时段做完"，不卡具体几点。</p>
+        <div class="grid8" id="grid8"></div>
+      </div>
+
       <div class="glass panel">
         <div class="panel-head"><span id="calTitle">日历</span><span class="dim"><button class="link" id="calPrev">上月</button><button class="link" id="calNext">下月</button></span></div>
         <div class="cal-week" id="calWeek"></div>
@@ -1100,6 +1156,15 @@ html.lite * { transition: none !important; }
   <button class="solid" id="actApply">执行</button>
 </div>
 
+<div class="mask" id="taskMask" hidden></div>
+<div class="sheet" id="taskSheet" hidden>
+  <div class="sheet-head"><span id="taskTitle">任务</span><button class="link" id="taskClose">关闭</button></div>
+  <div class="row"><button class="ghost" id="taskToggle">完成</button></div>
+  <div class="row"><button class="ghost" id="taskEdit">改文字</button></div>
+  <div class="row"><button class="ghost" id="taskMove">移到下个时段</button></div>
+  <div class="row"><button class="link danger" id="taskDel">删除</button></div>
+</div>
+
 <div class="mask" id="sleepMask" hidden></div>
 <div class="sheet" id="sleepSheet" hidden>
   <div class="sheet-head"><span id="sleepTitle">补填作息</span><button class="link" id="sleepClose">关闭</button></div>
@@ -1228,6 +1293,106 @@ const Sync = { mergeStates, mergeDeadlines, mergeCheckins, mergeSessions, mergeB
 
 if (typeof module !== "undefined" && module.exports) module.exports = Sync;
 if (typeof window !== "undefined") window.Sync = Sync;
+
+</script>
+<script>
+/* ============================================================
+ * weekgrid.js — A4 八分格（1 格本周计划 + 7 格 周一~周日 × 早/中/晚）
+ * 纯函数：周计算、空表、把规划落进表、任务增删改
+ * ============================================================ */
+
+const PERIODS = ["morning", "afternoon", "evening"];
+const PERIOD_LABEL = { morning: "早", afternoon: "中", evening: "晚" };
+const DOW_LABEL = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
+function startOfWeek(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  const dow = (x.getDay() + 6) % 7; // 周一=0
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+
+function weekKey(d) {
+  const s = startOfWeek(d);
+  const y = s.getFullYear();
+  const jan1 = new Date(y, 0, 1);
+  const week = Math.floor(((s - startOfWeek(jan1)) / 86400000 + 7) / 7);
+  return y + "-W" + String(week).padStart(2, "0");
+}
+
+function weekDays(d) {
+  const s = startOfWeek(d);
+  return DOW_LABEL.map((label, i) => {
+    const x = new Date(s.getTime() + i * 86400000);
+    return {
+      key: ymd(x),
+      dow: i,
+      label,
+      date: x,
+    };
+  });
+}
+
+function ymd(x) {
+  const d = new Date(x);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function emptyWeek(d) {
+  const days = {};
+  weekDays(d).forEach((x) => {
+    days[x.key] = { morning: [], afternoon: [], evening: [], important: false, notes: "" };
+  });
+  return { weekPlan: [], days };
+}
+
+let seq = 0;
+function newTask(text, extra) {
+  seq += 1;
+  return Object.assign({ id: "t" + Date.now().toString(36) + seq.toString(36), text: String(text || ""), done: false, minutes: null, auto: false }, extra || {});
+}
+
+/** 把 plan() 里某周的块落进表：同一天按顺序分到早/中/晚 */
+function materializeWeek(planMap, d, opts) {
+  const w = emptyWeek(d);
+  const blockMinutes = (opts && opts.blockMinutes) || null;
+  weekDays(d).forEach((day) => {
+    const blocks = (planMap && planMap[day.key]) || [];
+    blocks.forEach((b, i) => {
+      const period = i === 0 ? "morning" : i === 1 ? "afternoon" : "evening";
+      w.days[day.key][period].push(
+        newTask(b.title, { minutes: b.minutes || blockMinutes, auto: true, deadlineId: b.deadlineId, blockUid: b.uid || null })
+      );
+    });
+  });
+  return w;
+}
+
+/** 统计：完成数 / 未完成（过期未完成） */
+function weekStats(w, todayKey) {
+  let done = 0, total = 0, overdue = 0;
+  (w.weekPlan || []).forEach((t) => { total++; if (t.done) done++; });
+  Object.keys(w.days || {}).forEach((k) => {
+    const day = w.days[k];
+    PERIODS.forEach((p) => {
+      (day[p] || []).forEach((t) => {
+        total++;
+        if (t.done) done++;
+        else if (k < todayKey) overdue++;
+      });
+    });
+  });
+  return { done, total, overdue };
+}
+
+const WeekGrid = {
+  PERIODS, PERIOD_LABEL, DOW_LABEL,
+  startOfWeek, weekKey, weekDays, emptyWeek, newTask, materializeWeek, weekStats, ymd,
+};
+
+if (typeof module !== "undefined" && module.exports) module.exports = WeekGrid;
+if (typeof window !== "undefined") window.WeekGrid = WeekGrid;
 
 </script>
 <script>
@@ -3260,7 +3425,7 @@ if (el.dataset) el.dataset.date = g.keys[0];
   function renderAll() {
     if (view === "today") renderToday();
     if (view === "ddl") renderDDL();
-    if (view === "cal") renderCalendar();
+    if (view === "cal") { if (calMode === "week") renderWeek(); else renderCalendar(); }
     if (view === "stats") renderStats();
     if (view === "settings") renderSettings();
   }
@@ -3739,6 +3904,252 @@ if (el.dataset) el.dataset.date = g.keys[0];
     });
   }
 
+  /* ---------------- 八分格（A4 周计划） ---------------- */
+  const WG = window.WeekGrid;
+  let weekStartRef = WG ? WG.startOfWeek(now()) : new Date();
+  let calMode = "month";
+  let taskRef = null;
+
+  function weekData(start) {
+    const key = WG.weekKey(start);
+    if (!state.weeks) state.weeks = {};
+    if (!state.weeks[key]) {
+      const p = plan();
+      state.weeks[key] = WG.materializeWeek(p.plan, start, { blockMinutes: state.settings.blockMin });
+      persist();
+    }
+    return state.weeks[key];
+  }
+
+  function saveWeek() { persist(); }
+
+  /** 任务改动同步回块（今天/日历） */
+  function syncBackTask(dayKey, t, action, old) {
+    const removeBlock = () => {
+      if (state.todayPlan && state.todayPlan.date === dayKey) {
+        state.todayPlan.blocks = state.todayPlan.blocks.filter((b) => !(b.uid && b.uid === t.blockUid) && !(b.title === old.text && b.deadlineId === t.deadlineId));
+      }
+      if (state.planBlocks && t.deadlineId && state.planBlocks[t.deadlineId]) {
+        state.planBlocks[t.deadlineId] = state.planBlocks[t.deadlineId].filter((b) => !(b.date === dayKey && (b.title === old.text || b.title === t.text)));
+      }
+    };
+    if (action === "delete") { removeBlock(); return; }
+    if (action === "edit") {
+      if (state.todayPlan && state.todayPlan.date === dayKey) {
+        state.todayPlan.blocks.forEach((b) => { if (b.uid && b.uid === t.blockUid) b.title = t.text; });
+      }
+      if (state.planBlocks && t.deadlineId && state.planBlocks[t.deadlineId]) {
+        state.planBlocks[t.deadlineId].forEach((b) => { if (b.date === dayKey && b.title === old.text) b.title = t.text; });
+      }
+    }
+  }
+
+  function taskRow(dayKey, period, t) {
+    const row = document.createElement("div");
+    const overdue = !t.done && dayKey < todayKey();
+    row.className = "g8-task" + (t.done ? " done" : "") + (overdue ? " overdue" : "");
+    row.innerHTML = '<span class="box"></span><span class="txt">' + esc(t.text) + "</span>" +
+      (t.minutes ? '<span class="min">' + t.minutes + "m</span>" : "") +
+      '<span class="del">✕</span>';
+    row.querySelector(".box").addEventListener("click", (e) => { e.stopPropagation(); t.done = !t.done; saveWeek(); renderWeek(); });
+    row.querySelector(".del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const list = taskRefList(dayKey, period);
+      const i = list.indexOf(t);
+      if (i >= 0) list.splice(i, 1);
+      syncBackTask(dayKey, t, "delete", t);
+      saveWeek(); renderWeek(); renderAll();
+    });
+    row.addEventListener("click", () => openTaskSheet(dayKey, period, t));
+    return row;
+  }
+
+  function taskRefList(dayKey, period) {
+    const w = weekData(weekStartRef);
+    const d = w.days[dayKey];
+    return period === "plan" ? w.weekPlan : d[period];
+  }
+
+  function openTaskSheet(dayKey, period, t) {
+    taskRef = { dayKey, period, t };
+    document.getElementById("taskTitle").textContent = t.text.slice(0, 24);
+    document.getElementById("taskToggle").textContent = t.done ? "取消完成" : "完成";
+    document.getElementById("taskMask").hidden = false;
+    document.getElementById("taskSheet").hidden = false;
+  }
+
+  function closeTaskSheet() {
+    document.getElementById("taskMask").hidden = true;
+    document.getElementById("taskSheet").hidden = true;
+    taskRef = null;
+  }
+
+  function renderWeek() {
+    const start = weekStartRef;
+    const w = weekData(start);
+    const days = WG.weekDays(start);
+    const todayK = todayKey();
+    const end = new Date(start.getTime() + 6 * 86400000);
+    document.getElementById("weekTitle").textContent =
+      start.getMonth() + 1 + "/" + start.getDate() + " – " + (end.getMonth() + 1) + "/" + end.getDate();
+
+    const box = document.getElementById("grid8");
+    box.innerHTML = "";
+
+    // 第 1 格：本周计划
+    const planCell = document.createElement("div");
+    planCell.className = "g8-cell week";
+    const doneCount = w.weekPlan.filter((t) => t.done).length;
+    planCell.innerHTML = '<div class="g8-head"><span class="dow">本周计划</span><span class="date">' +
+      doneCount + "/" + w.weekPlan.length + '</span></div><div class="g8-tasks"></div><div class="g8-add">＋ 加一条</div>';
+    const planList = planCell.querySelector(".g8-tasks");
+    w.weekPlan.forEach((t) => planList.appendChild(taskRow("plan", "plan", t)));
+    planCell.querySelector(".g8-add").addEventListener("click", () => {
+      const text = prompt("本周要达成什么？（宏观一点）");
+      if (!text || !text.trim()) return;
+      w.weekPlan.push(WG.newTask(text.trim()));
+      saveWeek(); renderWeek();
+    });
+    box.appendChild(planCell);
+
+    // 7 天
+    days.forEach((day) => {
+      const d = w.days[day.key] || (w.days[day.key] = { morning: [], afternoon: [], evening: [], important: false, notes: "" });
+      const cell = document.createElement("div");
+      cell.className = "g8-cell" + (day.key === todayK ? " today" : "");
+      const head = document.createElement("div");
+      head.className = "g8-head";
+      head.innerHTML = '<span class="dow">' + day.label + '</span><span class="date">' + day.key.slice(5) + "</span>" +
+        '<span class="star' + (d.important ? " on" : "") + '">★</span>';
+      head.querySelector(".star").addEventListener("click", () => {
+        d.important = !d.important; saveWeek(); renderWeek();
+      });
+      cell.appendChild(head);
+
+      WG.PERIODS.forEach((p) => {
+        const sec = document.createElement("div");
+        sec.className = "g8-period";
+        sec.innerHTML = '<div class="g8-period-label">' + WG.PERIOD_LABEL[p] + '</div>';
+        (d[p] || []).forEach((t) => sec.appendChild(taskRow(day.key, p, t)));
+        const add = document.createElement("div");
+        add.className = "g8-add";
+        add.textContent = "＋";
+        add.addEventListener("click", () => {
+          const text = prompt(WG.PERIOD_LABEL[p] + "要做什么？（可写耗时，如 政治背诵 2h）");
+          if (!text || !text.trim()) return;
+          const m = text.match(/[（(]?\s*(\d+(?:\.\d+)?)\s*(?:小时|h|H)[)）]?/);
+          const mins = m ? Math.round(Number(m[1]) * 60) : null;
+          d[p].push(WG.newTask(text.trim(), { minutes: mins }));
+          saveWeek(); renderWeek();
+        });
+        sec.appendChild(add);
+        cell.appendChild(sec);
+      });
+
+      const notes = document.createElement("textarea");
+      notes.className = "g8-notes";
+      notes.rows = 1;
+      notes.placeholder = "复盘：没做完的原因 / 心情";
+      notes.value = d.notes || "";
+      notes.addEventListener("change", () => { d.notes = notes.value; saveWeek(); });
+      cell.appendChild(notes);
+      box.appendChild(cell);
+    });
+  }
+
+  function weekShift(n) {
+    weekStartRef = new Date(weekStartRef.getTime() + n * 7 * 86400000);
+    renderWeek();
+  }
+
+  /** 把已有的自动块重新灌进表（保留手写任务） */
+  function weekResync() {
+    const key = WG.weekKey(weekStartRef);
+    const old = state.weeks[key];
+    const p = plan();
+    const fresh = WG.materializeWeek(p.plan, weekStartRef, { blockMinutes: state.settings.blockMin });
+    if (old) {
+      // 保留手写任务和复盘
+      Object.keys(fresh.days).forEach((k) => {
+        const o = old.days[k];
+        if (!o) return;
+        ["morning", "afternoon", "evening"].forEach((pp) => {
+          const manual = (o[pp] || []).filter((t) => !t.auto);
+          fresh.days[k][pp] = fresh.days[k][pp].concat(manual);
+        });
+        fresh.days[k].notes = o.notes;
+        fresh.days[k].important = o.important;
+      });
+      fresh.weekPlan = old.weekPlan;
+    }
+    state.weeks[key] = fresh;
+    persist(); renderWeek();
+    toast("已按最新规划重排，手写任务保留", 2400);
+  }
+
+  /** 导出成 A4 图片 */
+  function exportWeekImage() {
+    const w = weekData(weekStartRef);
+    const days = WG.weekDays(weekStartRef);
+    const W = 1240, H = 1754, pad = 48;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#222";
+    ctx.font = "bold 34px system-ui, sans-serif";
+    ctx.fillText("守住 · 八分格  " + document.getElementById("weekTitle").textContent, pad, 70);
+
+    const cols = 2, rows = 4, gap = 20;
+    const cw = (W - pad * 2 - gap) / cols;
+    const ch = (H - 120 - pad - gap * (rows - 1)) / rows;
+    const cells = [{ title: "本周计划", lines: w.weekPlan.map((t) => (t.done ? "☑ " : "☐ ") + t.text) }];
+    days.forEach((day) => {
+      const d = w.days[day.key] || {};
+      const lines = [];
+      WG.PERIODS.forEach((p) => {
+        const arr = d[p] || [];
+        if (!arr.length) return;
+        lines.push(WG.PERIOD_LABEL[p]);
+        arr.forEach((t) => lines.push("  " + (t.done ? "☑ " : "☐ ") + t.text + (t.minutes ? " (" + t.minutes + "m)" : "")));
+      });
+      if (d.notes) lines.push("复盘：" + d.notes);
+      cells.push({ title: day.label + "  " + day.key.slice(5) + (d.important ? " ★" : ""), lines });
+    });
+
+    cells.forEach((c, i) => {
+      const cx = pad + (i % cols) * (cw + gap);
+      const cy = 110 + Math.floor(i / cols) * (ch + gap);
+      ctx.strokeStyle = "#bbb"; ctx.lineWidth = 2;
+      ctx.strokeRect(cx, cy, cw, ch);
+      ctx.fillStyle = "#111";
+      ctx.font = "bold 22px system-ui, sans-serif";
+      ctx.fillText(c.title, cx + 16, cy + 34);
+      ctx.font = "19px system-ui, sans-serif";
+      ctx.fillStyle = "#333";
+      let y = cy + 64;
+      c.lines.forEach((line) => {
+        if (y > cy + ch - 14) return;
+        let text = line;
+        while (text.length > 0 && y <= cy + ch - 14) {
+          const chunk = text.slice(0, 18);
+          text = text.slice(18);
+          ctx.fillText(chunk, cx + 16, y);
+          y += 26;
+        }
+      });
+    });
+
+    cv.toBlob((blob) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "守住-八分格-" + document.getElementById("weekTitle").textContent.replace(/[\/\s]/g, "") + ".png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      toast("已导出图片", 2200);
+    }, "image/png");
+  }
+
   /* ---------------- 多端同步（GitHub Gist） ---------------- */
   const GIST_API = "https://api.github.com/gists";
   const ghHeaders = (token) => ({ authorization: "Bearer " + token, accept: "application/vnd.github+json" });
@@ -4172,6 +4583,70 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
       document.getElementById("watchFeeds").addEventListener("change", (e) => {
         state.watch.feeds = e.target.value.split(/\n+/).map((x) => x.trim()).filter(Boolean);
         persist(); toast("已保存订阅源");
+      });
+    }
+
+    const seg = document.getElementById("calSeg");
+    if (seg && seg.querySelectorAll) {
+      seg.querySelectorAll(".chip").forEach((b) => {
+        b.addEventListener("click", () => {
+          calMode = b.dataset.mode;
+          seg.querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === b));
+          document.getElementById("weekPane").hidden = calMode !== "week";
+          const monthPanel = document.querySelector("#view-cal .glass.panel:not(#weekPane)");
+          if (monthPanel) monthPanel.hidden = calMode === "week";
+          if (calMode === "week") renderWeek(); else renderCalendar();
+        });
+      });
+      document.getElementById("wkPrev").addEventListener("click", () => weekShift(-1));
+      document.getElementById("wkNext").addEventListener("click", () => weekShift(1));
+      document.getElementById("wkToday").addEventListener("click", () => { weekStartRef = WG.startOfWeek(now()); renderWeek(); });
+      document.getElementById("wkSync").addEventListener("click", weekResync);
+      document.getElementById("wkExport").addEventListener("click", exportWeekImage);
+      document.getElementById("taskClose").addEventListener("click", closeTaskSheet);
+      document.getElementById("taskMask").addEventListener("click", closeTaskSheet);
+      document.getElementById("taskToggle").addEventListener("click", () => {
+        if (!taskRef) return;
+        taskRef.t.done = !taskRef.t.done;
+        saveWeek(); renderWeek(); closeTaskSheet();
+      });
+      document.getElementById("taskEdit").addEventListener("click", () => {
+        if (!taskRef) return;
+        const old = { text: taskRef.t.text };
+        const text = prompt("改成什么？", taskRef.t.text);
+        if (!text || !text.trim()) return;
+        taskRef.t.text = text.trim();
+        syncBackTask(taskRef.dayKey, taskRef.t, "edit", old);
+        saveWeek(); renderWeek(); closeTaskSheet();
+      });
+      document.getElementById("taskMove").addEventListener("click", () => {
+        if (!taskRef) return;
+        const { dayKey, period, t } = taskRef;
+        if (period === "plan") { closeTaskSheet(); return toast("本周计划不按时段"); }
+        const w = weekData(weekStartRef);
+        const d = w.days[dayKey];
+        const idx = WG.PERIODS.indexOf(period);
+        d[period] = d[period].filter((x) => x !== t);
+        if (idx < 2) d[WG.PERIODS[idx + 1]].push(t);
+        else {
+          const days = WG.weekDays(weekStartRef);
+          const di = days.findIndex((x) => x.key === dayKey);
+          if (di < 6) {
+            const nextKey = days[di + 1].key;
+            if (!w.days[nextKey]) w.days[nextKey] = { morning: [], afternoon: [], evening: [], important: false, notes: "" };
+            w.days[nextKey].morning.push(t);
+          } else d.evening.push(t);
+        }
+        saveWeek(); renderWeek(); closeTaskSheet();
+      });
+      document.getElementById("taskDel").addEventListener("click", () => {
+        if (!taskRef) return;
+        const { dayKey, period, t } = taskRef;
+        const list = taskRefList(dayKey, period);
+        const i = list.indexOf(t);
+        if (i >= 0) list.splice(i, 1);
+        syncBackTask(dayKey, t, "delete", t);
+        saveWeek(); renderWeek(); renderAll(); closeTaskSheet();
       });
     }
 

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#ffd9e6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>守住</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body data-scene="sea">
+
+<div class="scene" aria-hidden="true">
+  <div class="sky"></div>
+  <div class="glow"></div>
+  <div class="stars"></div>
+  <div class="horizon"></div>
+  <div class="water"></div>
+  <div class="bokeh" id="bokeh"></div>
+  <div class="grain"></div>
+</div>
+
+<div class="app" id="app">
+
+  <header class="top">
+    <div class="wordmark">守住</div>
+    <div class="today" id="todayLabel"></div>
+  </header>
+
+  <main>
+    <section class="view" id="view-today">
+      <div class="hero">
+        <button class="orb" id="orb" aria-label="开始专注">
+          <svg class="orb-ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="92" class="ring-track"></circle>
+            <circle cx="100" cy="100" r="92" class="ring-progress" id="ringProgress"></circle>
+          </svg>
+          <span class="orb-inner">
+            <span class="orb-num" id="orbNum">0</span>
+            <span class="orb-label" id="orbLabel">个块</span>
+          </span>
+        </button>
+        <div class="hero-line" id="heroTitle">今天没有安排</div>
+        <div class="hero-sub" id="heroSub">点上面的圆开始</div>
+      </div>
+
+      <p class="status" id="statusLine"></p>
+
+      <div class="glass panel" id="coachPanel" hidden>
+        <div class="panel-head"><span>今天要盯住</span><span class="dim" id="coachName"></span></div>
+        <p class="coach-line" id="coachLine"></p>
+        <p class="coach-act" id="coachAct"></p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>今天</span><button class="link" id="resumeFocus" hidden>回到计时</button><span class="dim"><span id="todayCount"></span> <button class="link" id="addBlockBtn">加一块</button></span></div>
+        <div class="rows" id="blocks"></div>
+        <p class="empty" id="blocksEmpty" hidden>今天没有块。去「安排」加一个 DDL。</p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>对账</span><span class="dim" id="focusTotal"></span></div>
+        <div class="phone">
+          <input id="phoneInput" type="number" inputmode="decimal" step="0.1" min="0" max="24" placeholder="手机用了多久" />
+          <span class="unit">小时</span>
+        </div>
+        <div class="row tight">
+          <button class="ghost" id="shotBtn">从截图识别</button>
+          <input type="file" id="shotFile" accept="image/*" hidden />
+        </div>
+        <p class="hint" id="phoneHint">看过「屏幕使用时间」再填，10 秒。</p>
+        <div class="row tight sleep-row">
+          <span class="dim">昨晚睡</span><input type="time" id="bedTime" />
+          <span class="dim">今早醒</span><input type="time" id="wakeTime" />
+          <span class="dim" id="sleepLen"></span>
+        </div>
+        <div class="apps" id="appList"></div>
+        <div class="apps-edit">
+          <input id="appName" placeholder="应用名" />
+          <input id="appMin" type="number" inputmode="numeric" placeholder="分钟" />
+          <button class="link" id="appAdd">加</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-ddl" hidden>
+      <div class="glass panel">
+        <div class="panel-head"><span>时间轴</span><span class="dim" id="timelineNote"></span></div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>DDL</span><button class="link" id="addBtn">添加</button></div>
+        <div class="range-bar" id="ddlTabs">
+          <button class="chip active" data-tab="todo">未完成</button>
+          <button class="chip" data-tab="done">已完成</button>
+          <button class="chip" data-tab="expired">已过期</button>
+          <button class="chip" data-tab="all">全部</button>
+        </div>
+        <div class="rows" id="ddlList"></div>
+      </div>
+      <p class="risk" id="riskList"></p>
+      <div class="glass panel">
+        <div class="panel-head"><span>接下来</span><span class="dim" id="weekNote"></span></div>
+        <div class="week" id="weekPlan"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-cal" hidden>
+      <div class="seg" id="calSeg">
+        <button class="chip active" data-mode="month">月历</button>
+        <button class="chip" data-mode="week">八分格</button>
+      </div>
+
+      <div class="glass panel" id="weekPane" hidden>
+        <div class="panel-head">
+          <span id="weekTitle">本周</span>
+          <span class="dim">
+            <button class="link" id="wkPrev">上一周</button>
+            <button class="link" id="wkToday">本周</button>
+            <button class="link" id="wkNext">下一周</button>
+            <button class="link" id="wkSync">同步规划</button>
+            <button class="link" id="wkExport">导出</button>
+          </span>
+        </div>
+        <p class="note small" id="weekHint">一张 A4 对折三次：1 格本周计划 + 7 天，每天早/中/晚。只写"这个时段做完"，不卡具体几点。</p>
+        <div class="grid8" id="grid8"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span id="calTitle">日历</span><span class="dim"><button class="link" id="calPrev">上月</button><button class="link" id="calNext">下月</button></span></div>
+        <div class="cal-week" id="calWeek"></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-dues" id="calDues"></div>
+        <p class="note small">背景越深 = 当天安排越多；橙点 = 有 DDL 到期，绿点 = 已完成，红点 = 已过期。点某天看全部细节。</p>
+      </div>
+    </section>
+
+    <section class="view" id="view-stats" hidden>
+      <div class="glass panel">
+        <div class="panel-head"><span>诊断</span><span class="dim"><span id="evalNote"></span> <button class="link" id="chatClear">清空对话</button></span></div>
+        <p class="eval-head" id="evalHead">—</p>
+        <div class="eval-list" id="evalList"></div>
+        <div class="eval-actions" id="evalActions"></div>
+        <div class="row" style="margin-top:14px">
+          <input id="evalQ" class="coach-input" placeholder="比如：我这周是不是排太满了？" />
+          <button class="ghost" id="evalSend">问</button>
+        </div>
+        <div class="eval-chat" id="evalChat"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span id="rangeTitle">最近七天</span><span class="dim">手机 / 专注</span></div>
+        <div class="range-bar" id="rangeBar">
+          <button class="chip" data-range="1">今天</button>
+          <button class="chip active" data-range="7">7 天</button>
+          <button class="chip" data-range="30">30 天</button>
+          <button class="chip" data-range="season">本季</button>
+          <button class="chip" data-range="custom">自定义</button>
+        </div>
+        <div class="range-custom" id="rangeCustom" hidden>
+          <input type="date" id="rangeFrom" />
+          <span>→</span>
+          <input type="date" id="rangeTo" />
+        </div>
+        <div class="chart-box" id="chartWrap">
+          <div class="budget-line"></div>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="axis" id="axis"></div>
+        <div class="legend"><span><i class="k-phone"></i>手机</span><span><i class="k-over"></i>超预算</span><span><i class="k-budget"></i>预算线</span><span><i class="k-focus"></i>专注</span></div>
+      </div>
+
+      <p class="note" id="gapLine"></p>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>趋势</span><span class="dim" id="trendNote"></span></div>
+        <div id="trendWrap" class="trend"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>关注</span><span class="dim" id="watchNote"></span></div>
+        <div id="watchList" class="watch-list"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>作息</span><span class="dim" id="sleepNote"></span></div>
+        <div class="sleep-list" id="sleepList"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>专注构成</span><span class="dim" id="donutNote">近七天</span></div>
+        <div class="donut-wrap">
+          <div class="donut" id="donut"></div>
+          <div class="donut-legend" id="donutLegend"></div>
+        </div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>每天做了什么</span><span class="dim">最近记录</span></div>
+        <div id="sessionList" class="sessions"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>应用</span><span class="dim">今天</span></div>
+        <div class="apps" id="statApps"></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>备份</span><span class="dim">换手机时用</span></div>
+        <p class="note small">这里导入导出的是<b>整个 App 的数据</b>（DDL、记录、设置），不是手机使用数据。手机使用数据只从「截图识别」或安卓版自动读取。</p>
+        <div class="row"><button class="ghost" id="exportBtn">导出备份</button><button class="ghost" id="importBtn">恢复备份</button></div>
+        <input type="file" id="importFile" accept=".json" hidden />
+      </div>
+    </section>
+
+    <section class="view" id="view-settings" hidden>
+      <div class="glass panel">
+        <div class="panel-head"><span>场景</span></div>
+        <div class="scenes" id="scenePicker">
+          <button class="scene-dot" data-scene="sea"><i class="s-sea"></i>海</button>
+          <button class="scene-dot" data-scene="forest"><i class="s-forest"></i>林</button>
+          <button class="scene-dot" data-scene="night"><i class="s-night"></i>夜</button>
+          <button class="scene-dot" data-scene="rose"><i class="s-rose"></i>霞</button>
+        </div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>装到桌面</span><span class="dim">离线可用</span></div>
+        <p class="note small">装到桌面后不用再输网址，断网也能打开。数据只存在这台手机里。</p>
+        <div class="row"><button class="ghost" id="installBtn">添加到主屏幕</button></div>
+        <p class="note small" id="installHint"></p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>主动关注</span><span class="dim">每天帮你盯</span></div>
+        <p class="note small">填关键词，App 会定时抓取下面的 RSS，把相关的新消息通知你。</p>
+        <label class="field"><span>开启</span><input type="checkbox" id="watchOn" /></label>
+        <label class="field"><span>关键词</span><input id="watchKeywords" placeholder="考研, 人工智能, 数据" /></label>
+        <label class="field"><span>订阅源</span><textarea id="watchFeeds" rows="3" placeholder="https://36kr.com/feed"></textarea></label>
+        <div class="row"><button class="ghost" id="watchRun">立即抓取</button></div>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>多端同步</span><span class="dim" id="syncState">未开启</span></div>
+        <p class="note small">手机和电脑填同一个 Token 和 Gist ID，数据就一致。Token 只存在本机。</p>
+        <label class="field"><span>方式</span>
+          <select id="syncMode"><option value="github">GitHub Gist</option><option value="lan">局域网（电脑开着热点/同一 WiFi）</option></select>
+        </label>
+        <label class="field"><span>局域网地址</span><input id="syncLan" placeholder="http://192.168.137.1:8787" /></label>
+        <label class="field"><span>GitHub Token</span><input id="syncToken" placeholder="ghp_…（gist 权限）" /></label>
+        <label class="field"><span>Gist ID</span><input id="syncGist" placeholder="留空 = 自动新建" /></label>
+        <div class="row">
+          <button class="ghost" id="syncNow">同步</button>
+          <button class="ghost" id="syncPush">只上传</button>
+          <button class="ghost" id="syncTest">测试连接</button>
+        </div>
+        <p class="note small" id="syncHint"></p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>一天的容量</span></div>
+        <label class="field"><span>手机预算</span><input id="setPhone" type="number" step="0.5" min="1" max="16" /><em>小时</em></label>
+        <label class="field"><span>睡眠</span><input id="setSleep" type="number" step="0.5" min="4" max="12" /><em>小时</em></label>
+        <label class="field"><span>生活底线</span><input id="setLife" type="number" step="0.5" min="1" max="8" /><em>小时</em></label>
+        <label class="field"><span>目标作息</span>
+          <span class="pair"><input id="setSleepBed" type="time" /><span class="dim">→</span><input id="setSleepWake" type="time" /></span>
+        </label>
+        <label class="field"><span>默认块长</span><input id="setBlock" type="number" step="5" min="5" max="240" /><em>分钟</em></label>
+        <label class="field"><span>默认计时方式</span>
+          <select id="setMode">
+            <option value="countdown">倒计时</option>
+            <option value="stopwatch">正计时</option>
+            <option value="pomodoro">番茄钟</option>
+          </select>
+        </label>
+        <label class="field"><span>番茄钟 专注 / 休息</span>
+          <span class="pair">
+            <input id="setPomoWork" type="number" step="5" min="5" max="120" />
+            <em>/</em>
+            <input id="setPomoBreak" type="number" step="1" min="1" max="60" />
+          </span>
+        </label>
+        <p class="note small" id="capLine"></p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>AI 规划</span><span class="dim">可选</span></div>
+        <p class="note small">填 DeepSeek 的 API Key，就能让模型根据你的情况生成和调整具体复习规划。Key 只存在这台设备，请求经本机服务器转发。</p>
+        <label class="field"><span>API Key</span><input id="setKey" type="password" placeholder="sk-..." /></label>
+        <p class="note small" id="aiState"></p>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>专注</span></div>
+        <label class="field"><span>白噪音</span>
+          <select id="setAmbience"><option value="0">关</option><option value="1">雨</option><option value="2">浪</option></select>
+        </label>
+'        <div class="row"><button class="ghost" id="notifyTest">发送一条测试通知</button></div>
+        <label class="field"><span>提醒时间</span><input id="setReminder" type="time" /></label>
+        <p class="note small" id="nativeHint">在浏览器里，手机时长要手动记。</p>
+        <button class="ghost" id="nativeBtn" hidden>开启自动读取</button>
+        <button class="ghost" id="refreshBtn" hidden>重新读取</button>
+      </div>
+
+      <div class="glass panel">
+        <div class="panel-head"><span>数据</span></div>
+        <button class="link" id="demoBtn">填入示例</button>
+        <button class="link danger" id="resetBtn">清空</button>
+        <p class="note small" id="versionLine"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="today" aria-label="今天">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5v1.6M12 17.9v1.6"/></svg><span>今天</span>
+  </button>
+  <button class="tab" data-view="ddl" aria-label="安排">
+    <svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg><span>安排</span>
+  </button>
+  <button class="tab" data-view="cal" aria-label="日历">
+    <svg viewBox="0 0 24 24"><rect x="4.5" y="6" width="15" height="13" rx="2.5"/><path d="M4.5 10h15M9 4.5v3M15 4.5v3"/></svg>
+    <span>日历</span>
+  </button>
+  <button class="tab" data-view="stats" aria-label="回顾">
+    <svg viewBox="0 0 24 24"><path d="M5 18V9M12 18V5M19 18v-6"/></svg><span>回顾</span>
+  </button>
+  <button class="tab" data-view="settings" aria-label="设置">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 4v2.2M12 17.8V20M4 12h2.2M17.8 12H20M6.3 6.3l1.6 1.6M16.1 16.1l1.6 1.6M17.7 6.3l-1.6 1.6M7.9 16.1l-1.6 1.6"/></svg><span>设置</span>
+  </button>
+</nav>
+
+<div class="focus" id="focus" hidden>
+  <div class="focus-inner">
+    <div class="focus-task" id="focusTask">能源经济</div>
+    <div class="focus-mode" id="focusMode">倒计时</div>
+    <div class="focus-time" id="focusTime">45:00</div>
+    <div class="focus-hint" id="focusHint">专注时把手机放下</div>
+'    <div class="focus-actions">
+      <button class="focus-btn ghost" id="focusMin">最小化</button>
+    </div>
+    <div class="noise-row" id="noiseRow">'
+      <button class="chip" data-noise="0">静音</button>
+      <button class="chip" data-noise="1">雨</button>
+      <button class="chip" data-noise="2">风</button>
+      <button class="chip" data-noise="3">咖啡厅</button>
+    </div>
+    <div class="focus-actions">
+      <button class="focus-btn" id="focusPause">暂停</button>
+      <button class="focus-btn" id="focusPlus">＋5 分钟</button>
+    </div>
+    <div class="focus-actions">
+      <button class="focus-btn ghost" id="focusDone">提前完成</button>
+      <button class="focus-btn ghost" id="focusMiss">没做完</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="askMask" hidden></div>
+<div class="sheet" id="askSheet" hidden>
+  <div class="sheet-head"><span id="askTitle">这一块结束了</span><button class="link" id="askClose">关闭</button></div>
+  <p class="note" id="askText"></p>
+  <label class="field"><span>这段时间干了什么</span>
+    <input id="askNote" placeholder="一句话，比如：做了 2023 真题第 1 题" />
+  </label>
+  <div class="row"><button class="solid" id="askNo">这一块做完了，下次继续</button></div>
+  <div class="row"><button class="ghost" id="askMiss">这块没做完</button></div>
+  <p class="note small" style="margin-top:10px">整个任务已经彻底结束了？</p>
+  <div class="row"><button class="link danger" id="askYes">标记整个 DDL 完成</button></div>
+</div>
+
+<div class="mask" id="addMask" hidden></div>
+<div class="sheet" id="addSheet" hidden>
+  <div class="sheet-head"><span>加一块</span><button class="link" id="addClose">关闭</button></div>
+  <label class="field"><span>做什么</span><input id="addTitle" placeholder="英语听力" /></label>
+  <label class="field"><span>多少分钟</span><input id="addMin" type="number" step="5" min="5" max="240" value="25" /></label>
+  <label class="field"><span>归属</span>
+    <select id="addDdl"><option value="">不并入 DDL</option></select>
+  </label>
+  <div class="row"><button class="solid" id="addSave">加到今天</button></div>
+</div>
+
+<div class="mask" id="sheetMask" hidden></div>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-head"><span id="sheetTitle">添加</span><button class="link" id="sheetClose">关闭</button></div>
+  <label class="field"><span>名称</span><input id="fTitle" placeholder="能源经济" /></label>
+  <label class="field"><span>截止</span><input id="fDue" type="date" /></label>
+  <label class="field"><span>剩余</span><input id="fMin" type="number" step="15" min="0" placeholder="分钟" /><em>分钟</em></label>
+  <label class="field"><span>每次专注</span><input id="fChunk" type="number" step="5" min="5" max="240" /><em>分钟</em></label>
+  <label class="field"><span>计时方式</span>
+    <select id="fMode"><option value="">跟随默认</option><option value="countdown">倒计时</option><option value="stopwatch">正计时</option><option value="pomodoro">番茄钟</option></select>
+  </label>
+  <label class="field"><span>类型</span>
+    <select id="fType"><option value="exam">考试</option><option value="homework">作业</option><option value="job">求职面试</option><option value="intern">实习任务</option></select>
+  </label>
+  <label class="field"><span>你的水平</span>
+    <select id="fLevel"><option value="1">刚学</option><option value="2" selected>学过不熟</option><option value="3">基础可以</option></select>
+  </label>
+  <label class="field"><span>往年卷</span>
+    <select id="fPaper"><option value="1">有</option><option value="0">还没有</option></select>
+  </label>
+  <label class="field"><span>优先级</span>
+    <select id="fPriority"><option value="1">低</option><option value="2">中</option><option value="3">高</option></select>
+  </label>
+  <div class="row">
+    <button class="solid" id="sheetSave">保存</button>
+    <button class="ghost" id="sheetCoach">生成规划</button>
+  </div>
+  <button class="link danger" id="sheetDelete">删除</button>
+</div>
+
+<div class="mask" id="coachMask" hidden></div>
+<div class="sheet coach-sheet" id="coachSheet" hidden>
+  <div class="sheet-head"><span id="coachTitle">规划</span><button class="link" id="coachClose">关闭</button></div>
+  <div id="coachBody" class="coach-body"></div>
+  <div class="row">
+    <button class="ghost" id="coachPlan">排进接下来 3 天</button>
+    <button class="ghost" id="coachToday">今天加一块</button>
+  </div>
+  <div class="row">
+    <input id="coachQ" class="coach-input" placeholder="想改什么？比如：每天只有 1 小时" />
+    <button class="ghost" id="coachSend">发</button>
+  </div>
+  <p class="note small" id="coachHint"></p>
+</div>
+
+<div class="mask" id="actMask" hidden></div>
+<div class="sheet" id="actSheet" hidden>
+  <div class="sheet-head"><span>要执行这些调整吗</span><button class="link" id="actClose">取消</button></div>
+  <div id="actList" class="coach-body"></div>
+  <button class="solid" id="actApply">执行</button>
+</div>
+
+<div class="mask" id="taskMask" hidden></div>
+<div class="sheet" id="taskSheet" hidden>
+  <div class="sheet-head"><span id="taskTitle">任务</span><button class="link" id="taskClose">关闭</button></div>
+  <div class="row"><button class="ghost" id="taskToggle">完成</button></div>
+  <div class="row"><button class="ghost" id="taskEdit">改文字</button></div>
+  <div class="row"><button class="ghost" id="taskMove">移到下个时段</button></div>
+  <div class="row"><button class="link danger" id="taskDel">删除</button></div>
+</div>
+
+<div class="mask" id="sleepMask" hidden></div>
+<div class="sheet" id="sleepSheet" hidden>
+  <div class="sheet-head"><span id="sleepTitle">补填作息</span><button class="link" id="sleepClose">关闭</button></div>
+  <label class="field"><span>入睡</span><input type="time" id="sleepBed" /></label>
+  <label class="field"><span>起床</span><input type="time" id="sleepWake" /></label>
+  <div class="row"><button class="solid" id="sleepSave">保存</button></div>
+</div>
+
+<div class="mask" id="dayMask" hidden></div>
+<div class="sheet" id="daySheet" hidden>
+  <div class="sheet-head"><span id="dayTitle">这一天</span><button class="link" id="dayClose">关闭</button></div>
+  <div id="dayBody" class="coach-body"></div>
+</div>
+
+'<div class="mini" id="mini" hidden>
+  <span class="mini-time" id="miniTime">45:00</span>
+  <span class="mini-task" id="miniTask"></span>
+  <button class="mini-btn" id="miniPause">暂停</button>
+</div>
+
+<div class="toast" id="toast" hidden></div>'
+
+<script src="src/sync.js"></script>
+<script src="src/weekgrid.js"></script>
+<script src="src/planner.js"></script>
+<script src="app.js"></script>
+<script>
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
+</script>
+</body>
+</html>
