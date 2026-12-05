@@ -434,11 +434,11 @@ body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
 #weekPane .panel-head .dim .link { font-size: 11px; }'
 '
 .wk-card {
-  border-radius: 22px; padding: 20px 18px;
+  border-radius: 34px; padding: 26px 24px;
   background: rgba(255,255,255,.1); border: 1px solid var(--hair);
   cursor: pointer;
 }
-.wk-range { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px; letter-spacing: .02em; color: var(--ink); }
+.wk-range { display: flex; justify-content: space-between; align-items: baseline; font-size: 21px; letter-spacing: .01em; color: var(--ink); }
 .wk-dow { font-size: 11px; color: var(--ink-3); letter-spacing: .08em; }
 .wk-plan { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
 .wk-plan-item.done { text-decoration: line-through; opacity: .45; }
@@ -449,7 +449,7 @@ body[data-scene="rose"] .g8-head .star.on { color: #d9902b; }
 
 .pano { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(118px, 1fr)); gap: 8px; }
 .pano-cell {
-  border-radius: 14px; border: 1px solid var(--hair); background: rgba(255,255,255,.05);
+  border-radius: 24px; border: 1px solid var(--hair); background: rgba(255,255,255,.05);
   padding: 8px 9px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
 }
 .pano-cell.plan { background: rgba(255,255,255,.1); }
@@ -527,7 +527,7 @@ body[data-scene="violet"] .bokeh i { mix-blend-mode: normal; }
 .s-violet { background: linear-gradient(160deg,#c6a5d6,#b088c8); }
 
 /* 本周 / 本天 黄色高亮 */
-.wk-card.current { border-color: #f0c24b; box-shadow: 0 0 0 1px rgba(240,194,75,.5); }
+.wk-card.current { border: 1.5px solid #f0c24b; box-shadow: 0 0 0 3px rgba(240,194,75,.18), 0 18px 40px rgba(0,0,0,.12); }
 .pano-cell.current-week { border-color: rgba(240,194,75,.55); }
 .pano-cell.today { border-color: #f0c24b !important; box-shadow: 0 0 0 1px rgba(240,194,75,.45); background: rgba(240,194,75,.1); }
 .pano-cell.today .pano-head { color: #8a5c00; }
@@ -834,6 +834,18 @@ html.lite * { transition: none !important; }
   .orb, .bokeh i, .water { animation: none; }
   .view { animation: none; }
 }
+
+/* 更圆润的卡片与弹层 */
+.wk-card { box-shadow: 0 18px 40px rgba(0,0,0,.12); }
+.g8-cell, .sleep-item, .sheet { border-radius: 22px; }
+.sheet { border-top-left-radius: 26px; border-top-right-radius: 26px; }
+.plan-editor { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 12px; }
+.plan-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--hair-2); }
+.plan-row .box { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--hair-2); flex: 0 0 15px; }
+.plan-row.done .box { background: var(--bar-focus); border-color: transparent; }
+.plan-row .txt { flex: 1; font-size: 12.5px; color: var(--ink); }
+.plan-row.done .txt { text-decoration: line-through; opacity: .5; }
+.plan-row .del { font-size: 11px; color: var(--ink-3); }
 
 </style>
 </head>
@@ -1262,6 +1274,13 @@ html.lite * { transition: none !important; }
   <div class="sheet-head"><span>要执行这些调整吗</span><button class="link" id="actClose">取消</button></div>
   <div id="actList" class="coach-body"></div>
   <button class="solid" id="actApply">执行</button>
+</div>
+
+<div class="mask" id="planMask" hidden></div>
+<div class="sheet" id="planSheet" hidden>
+  <div class="sheet-head"><span>本周计划</span><button class="link" id="planClose">关闭</button></div>
+  <div id="planEditor" class="plan-editor"></div>
+  <div class="row"><button class="ghost" id="planAdd">＋ 加一条</button></div>
 </div>
 
 <div class="mask" id="taskMask" hidden></div>
@@ -2168,14 +2187,38 @@ let uidSeq = 0;
       p.plan[k] = base;
     });
 
-    // 3) 每天不超过预算（留出容错）：优先砍自动块，规划块保留
+    // 3) 八分格覆盖：凡是打开过的周，其日期以八分格内容为准
+    Object.keys(state.weeks || {}).forEach((wk) => {
+      const w = state.weeks[wk];
+      Object.keys(w.days || {}).forEach((k) => {
+        const d = w.days[k];
+        const blocks = [];
+        ["morning", "afternoon", "evening"].forEach((p) => {
+          (d[p] || []).forEach((t) => {
+            blocks.push({
+              uid: t.id,
+              deadlineId: t.deadlineId || "manual",
+              title: t.text,
+              minutes: Number(t.minutes) || state.settings.blockMin || 45,
+              due: k,
+              fromWeek: true,
+              weekPeriod: p,
+              done: !!t.done,
+            });
+          });
+        });
+        p.plan[k] = blocks;
+      });
+    });
+
+    // 4) 每天不超过预算（留出容错）：优先砍自动块，规划块保留
     const budget = Math.round(P.dailyCapacity(state.settings) * (state.settings.loadFactor || 0.8));
     Object.keys(p.plan).forEach((k) => {
       if (k === todayKey()) return;
       const list = p.plan[k];
       let total = list.reduce((s, b) => s + b.minutes, 0);
       for (let i = list.length - 1; i >= 0 && total > budget; i--) {
-        if (list[i].fromPlan || list[i].manual) continue;
+        if (list[i].fromPlan || list[i].manual || list[i].fromWeek) continue;
         total -= list[i].minutes;
         list.splice(i, 1);
       }
@@ -2790,7 +2833,23 @@ function sleepHours(bed, wake) {
   function toggleDone(block) {
     const c = checkin();
     const cur = doneOf(block.deadlineId);
-    c.done[block.deadlineId] = cur > 0 ? cur - 1 : cur + 1;
+    const next = cur > 0 ? cur - 1 : cur + 1;
+    c.done[block.deadlineId] = next;
+
+    // 同步到八分格任务
+    if (block.uid) {
+      Object.keys(state.weeks || {}).forEach((wk) => {
+        const w = state.weeks[wk];
+        Object.keys(w.days || {}).forEach((k) => {
+          ["morning", "afternoon", "evening"].forEach((p) => {
+            (w.days[k][p] || []).forEach((t) => {
+              if (t.id === block.uid) t.done = next > 0;
+            });
+          });
+        });
+        (w.weekPlan || []).forEach((t) => { if (t.id === block.uid) t.done = next > 0; });
+      });
+    }
     persist(); renderAll();
   }
 
@@ -4022,10 +4081,22 @@ if (el.dataset) el.dataset.date = g.keys[0];
   function weekData(start) {
     const key = WG.weekKey(start);
     if (!state.weeks) state.weeks = {};
-    if (!state.weeks[key]) {
+    const build = () => {
+      const saved = state.weeks[key];
+      delete state.weeks[key];              // 取“原始规划”，避免自我覆盖
       const p = plan();
-      state.weeks[key] = WG.materializeWeek(p.plan, start, { blockMinutes: state.settings.blockMin });
+      state.weeks[key] = saved;
+      return WG.materializeWeek(p.plan, start, { blockMinutes: state.settings.blockMin });
+    };
+    if (!state.weeks[key]) {
+      state.weeks[key] = build();
       persist();
+    } else {
+      const w = state.weeks[key];
+      const isEmpty = !w.weekPlan.length && Object.values(w.days || {}).every(
+        (d) => !(d.morning || []).length && !(d.afternoon || []).length && !(d.evening || []).length && !d.notes
+      );
+      if (isEmpty) { state.weeks[key] = build(); persist(); }
     }
     return state.weeks[key];
   }
@@ -4192,10 +4263,25 @@ if (el.dataset) el.dataset.date = g.keys[0];
   }
 
   /** 把已有的自动块重新灌进表（保留手写任务） */
+
+  /** DDL/规划变化后，自动把当前周重排（保留手写与复盘） */
+  function autoResyncCurrentWeek() {
+    if (!state.weeks) return;
+    const key = WG.weekKey(new Date());
+    if (!state.weeks[key]) return;
+    const savedWeekStart = weekStartRef;
+    weekStartRef = WG.startOfWeek(new Date());
+    weekResync();
+    weekStartRef = savedWeekStart;
+  }
+
   function weekResync() {
     const key = WG.weekKey(weekStartRef);
     const old = state.weeks[key];
+    const saved = old;
+    delete state.weeks[key];          // 避免 plan() 读到自身的覆盖
     const p = plan();
+    state.weeks[key] = saved;
     const fresh = WG.materializeWeek(p.plan, weekStartRef, { blockMinutes: state.settings.blockMin });
     if (old) {
       // 保留手写任务和复盘
@@ -4342,6 +4428,37 @@ if (el.dataset) el.dataset.date = g.keys[0];
     saveWeek();
   }
 
+  function openPlanEditor() {
+    const w = weekData(weekStartRef);
+    const box = document.getElementById("planEditor");
+    box.innerHTML = "";
+    w.weekPlan.forEach((t) => {
+      const row = document.createElement("div");
+      row.className = "plan-row" + (t.done ? " done" : "");
+      row.innerHTML = '<span class="box"></span><span class="txt">' + esc(t.text) + '</span><span class="del">✕</span>';
+      row.querySelector(".box").addEventListener("click", () => { t.done = !t.done; saveWeek(); row.classList.toggle("done", t.done); });
+      row.querySelector(".txt").addEventListener("click", () => {
+        const text = prompt("改成什么？", t.text);
+        if (!text || !text.trim()) return;
+        t.text = text.trim(); saveWeek();
+        row.querySelector(".txt").textContent = t.text;
+      });
+      row.querySelector(".del").addEventListener("click", () => {
+        w.weekPlan = w.weekPlan.filter((x) => x !== t);
+        saveWeek(); row.remove(); renderWeek();
+      });
+      box.appendChild(row);
+    });
+    document.getElementById("planMask").hidden = false;
+    document.getElementById("planSheet").hidden = false;
+  }
+
+  function closePlanEditor() {
+    document.getElementById("planMask").hidden = true;
+    document.getElementById("planSheet").hidden = true;
+    renderWeek();
+  }
+
   function renderWeekSummary(box) {
     const start = weekStartRef;
     const end = new Date(start.getTime() + 6 * 86400000);
@@ -4424,7 +4541,7 @@ if (el.dataset) el.dataset.date = g.keys[0];
       '<div class="pano-tasklist">' + (w.weekPlan.length
         ? w.weekPlan.slice(0, 6).map((x) => '<div class="pano-task' + (x.done ? " done" : "") + '">' + (x.done ? "✓ " : "· ") + esc(x.text) + "</div>").join("")
         : '<div class="pano-empty">空着也没关系</div>') + "</div>";
-    planCell.addEventListener("click", () => { weekView = "summary"; renderWeek(); });
+    planCell.addEventListener("click", () => openPlanEditor());
     grid.appendChild(planCell);
 
     days.forEach((day) => {
@@ -5084,6 +5201,18 @@ const existIdx = state.todayPlan.blocks.findIndex((b) => b.deadlineId === coachD
         if (i >= 0) list.splice(i, 1);
         syncBackTask(dayKey, t, "delete", t);
         saveWeek(); renderWeek(); renderAll(); closeTaskSheet();
+      });
+    }
+
+    const planAdd = document.getElementById("planAdd");
+    if (planAdd) {
+      document.getElementById("planClose").addEventListener("click", closePlanEditor);
+      document.getElementById("planMask").addEventListener("click", closePlanEditor);
+      planAdd.addEventListener("click", () => {
+        const text = prompt("本周要达成什么？");
+        if (!text || !text.trim()) return;
+        weekData(weekStartRef).weekPlan.push(WG.newTask(text.trim()));
+        saveWeek(); openPlanEditor(); renderWeek();
       });
     }
 
